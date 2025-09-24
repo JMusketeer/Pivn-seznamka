@@ -5,6 +5,7 @@
 ## Getting started
 
 Kamaradi nemam nejmensiho sajna co delam :D
+https://www.youtube.com/watch?v=xvFZjo5PgG0
 
 To make it easy for you to get started with GitLab, here's a list of recommended next steps.
 
