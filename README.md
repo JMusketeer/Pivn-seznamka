@@ -3,7 +3,7 @@
 
 
 ## Getting started
-
+rereer
 Kamaradi nemam nejmensiho sajna co delam :D
 
 https://www.youtube.com/watch?v=xvFZjo5PgG0
