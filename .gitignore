@@ -1,3 +1,29 @@
 DONTCOMMIT.zuzka
 XXX.txt
 .idea/
+
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+# package-lock.json should be committed for consistency
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Prisma
+# Note: Keep prisma/schema.prisma - that should be committed
+# But generated files should be ignored (they're in node_modules anyway)
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+*.swp
+*.swo
+*~
