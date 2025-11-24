@@ -1,0 +1,113 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  email     String   @id @db.VarChar(100)
+  name      String?  @db.VarChar(100)
+  surname   String?  @db.VarChar(100)
+  faculty   Int?
+  field     String?
+  semester  Int?
+  favBeer   String?  @map("fav_beer")
+  idGender  Int?     @map("id_gender")
+  verified  Boolean?
+
+  gender        Gender?    @relation(fields: [idGender], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  requests      Request[]  @relation("UserRequests")
+  reportedAs    Report[]   @relation("ReportedUser")
+  reportedBy    Report[]   @relation("ReporterUser")
+
+  @@map("user")
+}
+
+model Gender {
+  id    Int     @id
+  type  String?
+
+  users User[]
+
+  @@map("gender")
+}
+
+model Location {
+  id   Int     @id
+  name String?
+
+  groups   Group[]
+  requests Request[]
+
+  @@map("location")
+}
+
+model Group {
+  id         Int     @id
+  lock       Boolean?
+  idLocation Int?    @map("id_location")
+
+  location Location? @relation(fields: [idLocation], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  pubs     Pub[]
+  requests Request[]
+
+  @@map("group")
+}
+
+model Pub {
+  id      Int     @id
+  name    String?
+  idGroup Int?    @map("id_group")
+  votes   Int?
+
+  group Group? @relation(fields: [idGroup], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@map("pub")
+}
+
+model Request {
+  id           Int      @id
+  numOfPeople  Int?     @map("num_of_people")
+  numOfBeers   Int?     @map("num_of_beers")
+  idLocation   Int?     @map("id_location")
+  sameGender   Boolean? @map("same_gender")
+  emailUser    String?  @map("email_user") @db.VarChar(100)
+  date         DateTime? @db.Date
+  idGroup      Int?     @map("id_group")
+
+  location Location? @relation(fields: [idLocation], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  user     User?     @relation("UserRequests", fields: [emailUser], references: [email], onDelete: SetNull, onUpdate: Cascade)
+  group    Group?    @relation(fields: [idGroup], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@map("request")
+}
+
+model ReportList {
+  id     Int      @id
+  name   String?
+  weight Float?
+
+  reports Report[]
+
+  @@map("report_list")
+}
+
+model Report {
+  id           Int      @id @default(autoincrement())
+  idReportList Int?     @map("id_report_list")
+  reportedUser String?  @map("reported_user")
+  reporterUser String?   @map("reporter_user")
+
+  reportList ReportList? @relation(fields: [idReportList], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  reported   User?       @relation("ReportedUser", fields: [reportedUser], references: [email], onDelete: Cascade, onUpdate: Cascade)
+  reporter   User?       @relation("ReporterUser", fields: [reporterUser], references: [email], onDelete: Cascade, onUpdate: Cascade)
+
+  @@map("report")
+}
+
