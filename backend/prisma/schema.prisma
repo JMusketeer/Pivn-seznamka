@@ -111,3 +111,14 @@ model Report {
   @@map("report")
 }
 
+// Nový model pro ukládání dočasných přihlašovacích kódů.
+// Tento model je inspirován vaším AUTHENTICATION_PLAN.md.
+model LoginCode {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique // E-mail, na který byl kód poslán
+  code      String   // 6místný ověřovací kód
+  expiresAt DateTime // Čas, kdy kód vyprší
+  createdAt DateTime @default(now())
+
+  @@map("login_code")
+}
