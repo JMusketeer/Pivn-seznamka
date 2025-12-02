@@ -25,6 +25,7 @@ model User {
   requests      Request[]  @relation("UserRequests")
   reportedAs    Report[]   @relation("ReportedUser")
   reportedBy    Report[]   @relation("ReporterUser")
+  loginCodes    LoginCode[] @relation("UserLoginCodes")
 
   @@map("user")
 }
@@ -114,11 +115,16 @@ model Report {
 // Nový model pro ukládání dočasných přihlašovacích kódů.
 // Tento model je inspirován vaším AUTHENTICATION_PLAN.md.
 model LoginCode {
-  id        Int      @id @default(autoincrement())
-  email     String   @unique // E-mail, na který byl kód poslán
+  id        String   @id @default(uuid())
+  email     String   @unique @db.VarChar(100)
   code      String   // 6místný ověřovací kód
-  expiresAt DateTime // Čas, kdy kód vyprší
+  expiresAt DateTime
+  used      Boolean  @default(false)
   createdAt DateTime @default(now())
 
+  // Explicitní vazba na uživatele pro integritu dat
+  user User? @relation("UserLoginCodes", fields: [email], references: [email], onDelete: Cascade)
+
+  @@index([email, used])
   @@map("login_code")
 }

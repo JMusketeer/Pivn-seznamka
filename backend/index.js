@@ -1,5 +1,9 @@
 import express from 'express';
 import authRoutes from './routes/authRoutes.js'; // Importujeme auth router
+import dotenv from 'dotenv';
+
+// Načte proměnné z .env souboru do process.env
+dotenv.config();
 
 // 1. Inicializace
 const app = express();
