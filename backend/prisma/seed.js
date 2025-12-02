@@ -41,6 +41,10 @@ async function main() {
       email: 'test@example.com',
       name: 'Franta',
       surname: 'Vomáčka',
+      faculty: 4,
+      field: 'AI',
+      semester: 3,
+      favBeer: "Plzeň",
       idGender: 1, // Muž
     },
   });
