@@ -14,11 +14,11 @@ model User {
   email     String   @id @db.VarChar(100)
   name      String?  @db.VarChar(100)
   surname   String?  @db.VarChar(100)
-  faculty   Int?
+  faculty   Int?     @db.SmallInt
   field     String?
-  semester  Int?
+  semester  Int?     @db.SmallInt
   favBeer   String?  @map("fav_beer")
-  idGender  Int?     @map("id_gender")
+  idGender  Int?     @map("id_gender") @db.SmallInt
   verified  Boolean?
 
   gender        Gender?    @relation(fields: [idGender], references: [id], onDelete: SetNull, onUpdate: Cascade)
@@ -31,7 +31,7 @@ model User {
 }
 
 model Gender {
-  id    Int     @id
+  id    Int     @id @db.SmallInt
   type  String?
 
   users User[]
@@ -65,7 +65,7 @@ model Pub {
   id      Int     @id
   name    String?
   idGroup Int?    @map("id_group")
-  votes   Int?
+  votes   Int?    @db.SmallInt
 
   group Group? @relation(fields: [idGroup], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
@@ -74,8 +74,8 @@ model Pub {
 
 model Request {
   id           Int      @id
-  numOfPeople  Int?     @map("num_of_people")
-  numOfBeers   Int?     @map("num_of_beers")
+  numOfPeople  Int?     @map("num_of_people") @db.SmallInt
+  numOfBeers   Int?     @map("num_of_beers") @db.SmallInt
   idLocation   Int?     @map("id_location")
   sameGender   Boolean? @map("same_gender")
   emailUser    String?  @map("email_user") @db.VarChar(100)
@@ -90,9 +90,9 @@ model Request {
 }
 
 model ReportList {
-  id     Int      @id
+  id     Int      @id @db.SmallInt
   name   String?
-  weight Float?
+  weight Float?   @db.Real
 
   reports Report[]
 
@@ -101,9 +101,9 @@ model ReportList {
 
 model Report {
   id           Int      @id @default(autoincrement())
-  idReportList Int?     @map("id_report_list")
-  reportedUser String?  @map("reported_user")
-  reporterUser String?   @map("reporter_user")
+  idReportList Int?     @map("id_report_list") @db.SmallInt
+  reportedUser String?  @map("reported_user") @db.VarChar(100)
+  reporterUser String?   @map("reporter_user") @db.VarChar(100)
 
   reportList ReportList? @relation(fields: [idReportList], references: [id], onDelete: SetNull, onUpdate: Cascade)
   reported   User?       @relation("ReportedUser", fields: [reportedUser], references: [email], onDelete: Cascade, onUpdate: Cascade)
