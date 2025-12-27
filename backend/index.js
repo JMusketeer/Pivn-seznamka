@@ -1,31 +1,31 @@
-import { PrismaClient } from '@prisma/client';
+import express from 'express';
+import authRoutes from './routes/authRoutes.js'; // Importujeme auth router
+import dotenv from 'dotenv';
 
-const prisma = new PrismaClient();
+// Načte proměnné z .env souboru do process.env
+dotenv.config();
 
-async function main() {
-  console.log('Backend server starting...');
-  
-  // Test database connection
-  try {
-    await prisma.$connect();
-    console.log('Database connected successfully!');
-    
-    //uncomment when database is set up
-    // const users = await prisma.user.findMany();
-    // console.log('Users:', users);
-    
-  } catch (error) {
-    console.error('Database connection failed:', error.message);
-    console.log('Make sure PostgreSQL is running and DATABASE_URL is correct in .env file');
-  }
-}
+// 1. Inicializace
+const app = express();
+const port = 3000; // Port, na kterém server poběží
 
-main()
-  .catch((e) => {
-    console.error('Error:', e);
-    process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+// --- MIDDLEWARE ---
+app.use(express.json());
 
+// --- ROUTERY ---
+
+// 2. Root endpoint pro ověření, že API běží
+// Toto je jednoduchý testovací endpoint. Když v prohlížeči otevřete http://localhost:3000,
+// server vám odpoví touto zprávou.
+app.get('/', (req, res) => {
+  res.json({ message: 'Vítejte v Piwko API!' });
+});
+
+// 3. Napojení specializovaných routerů
+// Všechny routy definované v authRoutes budou mít prefix /api/auth
+app.use('/api/auth', authRoutes);
+
+// 4. Spuštění serveru
+app.listen(port, () => {
+  console.log(`Backend server běží na http://localhost:${port}`);
+});
