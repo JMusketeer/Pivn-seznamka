@@ -129,37 +129,6 @@ export const verify = async (req, res) => {
 };
 
 /**
- * Získá aktuálního přihlášeného uživatele.
- * Vyžaduje JWT token v Authorization headeru (middleware authenticateToken).
- * Middleware přidá req.user.email do requestu.
- */
-export const getCurrentUser = async (req, res) => {
-  try {
-    // Email uživatele je dostupný z middleware (req.user.email)
-    const userEmail = req.user.email;
-
-    // Najdeme uživatele v databázi včetně gender vztahu
-    const user = await prisma.user.findUnique({
-      where: { email: userEmail },
-      include: {
-        gender: true, // Zahrne gender data (join)
-      },
-    });
-
-    // Pokud uživatel neexistuje (mělo by se to stát jen zřídka)
-    if (!user) {
-      return res.status(404).json({ error: 'Uživatel nenalezen.' });
-    }
-
-    // Vrátíme kompletní data uživatele
-    res.status(200).json(user);
-  } catch (error) {
-    console.error('Chyba při získávání aktuálního uživatele:', error);
-    res.status(500).json({ error: 'Při zpracování požadavku nastala interní chyba serveru.' });
-  }
-};
-
-/**
  * Odhlásí uživatele.
  * Vyžaduje JWT token v Authorization headeru (middleware authenticateToken).
  * Middleware ověří token a přidá req.user.email do requestu.
