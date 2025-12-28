@@ -158,3 +158,23 @@ export const getCurrentUser = async (req, res) => {
     res.status(500).json({ error: 'Při zpracování požadavku nastala interní chyba serveru.' });
   }
 };
+
+/**
+ * Odhlásí uživatele.
+ * Vyžaduje JWT token v Authorization headeru (middleware authenticateToken).
+ * Middleware ověří token a přidá req.user.email do requestu.
+ */
+export const logout = async (req, res) => {
+  try {
+    // Email uživatele je dostupný z middleware (req.user.email)
+    // Můžeme logovat odhlášení (volitelné)
+    console.log(`Uživatel ${req.user.email} se odhlásil`);
+
+    // Vrátíme úspěšnou odpověď
+    // Frontend by měl smazat token z localStorage/sessionStorage
+    res.status(200).json({ message: 'Odhlášení bylo úspěšné.' });
+  } catch (error) {
+    console.error('Chyba při odhlášení:', error);
+    res.status(500).json({ error: 'Při zpracování požadavku nastala interní chyba serveru.' });
+  }
+};
