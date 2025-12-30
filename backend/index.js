@@ -1,5 +1,6 @@
 import express from 'express';
 import authRoutes from './routes/authRoutes.js'; // Importujeme auth router
+import userRoutes from './routes/userRoutes.js'; // Importujeme user router
 import dotenv from 'dotenv';
 
 // Načte proměnné z .env souboru do process.env
@@ -24,6 +25,8 @@ app.get('/', (req, res) => {
 // 3. Napojení specializovaných routerů
 // Všechny routy definované v authRoutes budou mít prefix /api/auth
 app.use('/api/auth', authRoutes);
+// Všechny routy definované v userRoutes budou mít prefix /api/user
+app.use('/api/user', userRoutes);
 
 // 4. Spuštění serveru
 app.listen(port, () => {
