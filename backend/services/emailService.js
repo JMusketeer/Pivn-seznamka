@@ -1,5 +1,7 @@
 import nodemailer from 'nodemailer';
+import dotenv from 'dotenv';
 
+dotenv.config();
 // 1. Vytvoříme "transportér", který se umí přihlásit k e-mailové službě.
 // Konfiguraci si bere z .env souboru.
 const transporter = nodemailer.createTransport({
