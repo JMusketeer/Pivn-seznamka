@@ -5,7 +5,9 @@ import 'core/di/injection.dart';
 import 'application/auth/auth_bloc.dart';
 import 'application/auth/auth_event.dart';
 import 'application/auth/auth_state.dart';
+import 'application/user/user_event.dart';
 import 'presentation/auth/screens/register_screen.dart';
+import 'presentation/user/screens/profile_screen.dart';
 
 void main() {
   runApp(const MyApp());
@@ -63,6 +65,22 @@ class HomeScreen extends StatelessWidget {
             title: const Text('Piwko App'),
             actions: [
               IconButton(
+                icon: const Icon(Icons.person),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => BlocProvider(
+                        create: (context) => Injection.userBloc
+                          ..add(LoadCurrentUserRequested())
+                          ..add(LoadGendersRequested()),
+                        child: const ProfileScreen(),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              IconButton(
                 icon: const Icon(Icons.logout),
                 onPressed: () {
                   context.read<AuthBloc>().add(LogoutRequested());
@@ -89,6 +107,24 @@ class HomeScreen extends StatelessWidget {
                   Text(
                     'E-mail: ${user.email}',
                     style: const TextStyle(fontSize: 16),
+                  ),
+                  const SizedBox(height: 24),
+                  ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => BlocProvider(
+                            create: (context) => Injection.userBloc
+                              ..add(LoadCurrentUserRequested())
+                              ..add(LoadGendersRequested()),
+                            child: const ProfileScreen(),
+                          ),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.person),
+                    label: const Text('Zobrazit profil'),
                   ),
                 ],
               ],
