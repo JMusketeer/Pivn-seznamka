@@ -6,3 +6,6 @@
 export const REQUEST_DEADLINE_HOUR = 24;
 export const REQUEST_DEADLINE_MINUTE = 0;
 
+// Povolená doména e-mailu pro registraci
+export const VSE_EMAIL_DOMAIN = '@vse.cz';
+

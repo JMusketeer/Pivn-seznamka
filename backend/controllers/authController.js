@@ -1,6 +1,7 @@
 import { prisma } from '../lib/prisma.js'; // Použijeme sdílenou instanci
 import { sendVerificationCode } from '../services/emailService.js'; // Importujeme naši novou službu
 import crypto from 'crypto'; // Importujeme modul pro bezpečné generování
+import { VSE_EMAIL_DOMAIN } from '../systemVariables.js';
 
 import jwt from 'jsonwebtoken'; // Pro práci s JWT
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -15,6 +16,12 @@ export const register = async (req, res) => {
   // 1. Základní validace
   if (!email || !EMAIL_REGEX.test(email)) {
     return res.status(400).json({ error: 'Je vyžadován platný e-mail.' });
+  }
+
+  // 1.1. Kontrola domény @vse.cz
+  const emailLower = email.toLowerCase().trim();
+  if (!emailLower.endsWith(VSE_EMAIL_DOMAIN)) {
+    return res.status(400).json({ error: 'E-mail musí být z domény @vse.cz.' });
   }
 
   try {
