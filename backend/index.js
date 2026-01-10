@@ -1,6 +1,8 @@
 import express from 'express';
 import authRoutes from './routes/authRoutes.js'; // Importujeme auth router
 import userRoutes from './routes/userRoutes.js'; // Importujeme user router
+import requestRoutes from './routes/requestRoutes.js'; // Importujeme request router
+import referenceRoutes from './routes/referenceRoutes.js'; // Importujeme reference router
 import dotenv from 'dotenv';
 
 // Načte proměnné z .env souboru do process.env
@@ -27,6 +29,10 @@ app.get('/', (req, res) => {
 app.use('/api/auth', authRoutes);
 // Všechny routy definované v userRoutes budou mít prefix /api/user
 app.use('/api/user', userRoutes);
+// Všechny routy definované v requestRoutes budou mít prefix /api/request
+app.use('/api/request', requestRoutes);
+// Všechny routy definované v referenceRoutes budou mít prefix /api/reference
+app.use('/api/reference', referenceRoutes);
 
 // 4. Spuštění serveru
 // Nasloucháme na 0.0.0.0, aby byl server přístupný z jiných zařízení v síti
