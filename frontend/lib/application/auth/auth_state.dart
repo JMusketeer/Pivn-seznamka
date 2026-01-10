@@ -1,0 +1,43 @@
+import 'package:equatable/equatable.dart';
+import '../../data/models/auth_models.dart';
+
+abstract class AuthState extends Equatable {
+  const AuthState();
+  
+  @override
+  List<Object?> get props => [];
+}
+
+class AuthInitial extends AuthState {}
+
+class AuthLoading extends AuthState {}
+
+class AuthUnauthenticated extends AuthState {}
+
+class AuthCodeSent extends AuthState {
+  final String email;
+  
+  const AuthCodeSent(this.email);
+  
+  @override
+  List<Object?> get props => [email];
+}
+
+class AuthAuthenticated extends AuthState {
+  final User user;
+  
+  const AuthAuthenticated(this.user);
+  
+  @override
+  List<Object?> get props => [user];
+}
+
+class AuthError extends AuthState {
+  final String message;
+  
+  const AuthError(this.message);
+  
+  @override
+  List<Object?> get props => [message];
+}
+

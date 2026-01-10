@@ -1,6 +1,7 @@
 DONTCOMMIT.zuzka
 XXX.txt
 .idea/
+/notes
 
 # Node.js
 node_modules/

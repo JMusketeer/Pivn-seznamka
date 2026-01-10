@@ -29,6 +29,9 @@ app.use('/api/auth', authRoutes);
 app.use('/api/user', userRoutes);
 
 // 4. Spuštění serveru
-app.listen(port, () => {
+// Nasloucháme na 0.0.0.0, aby byl server přístupný z jiných zařízení v síti
+app.listen(port, '0.0.0.0', () => {
   console.log(`Backend server běží na http://localhost:${port}`);
+  console.log(`Server je přístupný z lokální sítě na portu ${port}`);
+  console.log(`Pro připojení z telefonu použijte IP adresu tohoto PC`);
 });
