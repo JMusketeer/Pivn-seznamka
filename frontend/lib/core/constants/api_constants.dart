@@ -7,5 +7,10 @@ class ApiConstants {
   static const String authRegister = '/api/auth/register';
   static const String authVerify = '/api/auth/verify';
   static const String authLogout = '/api/auth/logout';
+  
+  // User endpoints
+  static const String userMe = '/api/user/me';
+  static const String userProfile = '/api/user/profile';
+  static const String userGenders = '/api/user/genders';
 }
 

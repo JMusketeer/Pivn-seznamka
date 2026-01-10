@@ -46,9 +46,12 @@ class _VerifyCodeScreenState extends State<VerifyCodeScreen> {
           setState(() => _isLoading = true);
         } else if (state is AuthAuthenticated) {
           setState(() => _isLoading = false);
-          // Vrátit se zpět - AuthWrapper automaticky přesměruje na HomeScreen
-          // protože stav je nyní AuthAuthenticated
-          Navigator.of(context).pop();
+          // AuthWrapper automaticky detekuje AuthAuthenticated stav a zobrazí ProfileScreen
+          // Nemusíme volat pop() - AuthWrapper reaguje na změnu stavu
+          // Pouze zavřeme VerifyCodeScreen
+          if (Navigator.of(context).canPop()) {
+            Navigator.of(context).pop();
+          }
         } else if (state is AuthError) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(

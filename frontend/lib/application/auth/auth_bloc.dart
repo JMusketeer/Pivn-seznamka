@@ -35,7 +35,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     emit(AuthLoading());
     try {
       final user = await authRepository.verify(event.email, event.code);
-      emit(AuthAuthenticated(user));
+      emit(AuthAuthenticated(user, isFirstLogin: true)); // První přihlášení
     } catch (e) {
       emit(AuthError(_extractErrorMessage(e)));
     }
@@ -57,7 +57,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     final user = await authRepository.getUser();
     
     if (token != null && user != null) {
-      emit(AuthAuthenticated(user));
+      emit(AuthAuthenticated(user, isFirstLogin: false)); // Znovu otevření aplikace
     } else {
       emit(AuthUnauthenticated());
     }
