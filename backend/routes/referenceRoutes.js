@@ -1,5 +1,5 @@
 import express from 'express';
-import { getGenders, getLocations } from '../controllers/referenceController.js';
+import { getGenders, getLocations, getDeadline } from '../controllers/referenceController.js';
 
 const router = express.Router();
 
@@ -8,6 +8,9 @@ router.get('/genders', getGenders);
 
 // GET /api/reference/locations - Získání seznamu lokací (veřejný endpoint)
 router.get('/locations', getLocations);
+
+// GET /api/reference/deadline - Získání časového limitu pro requesty (veřejný endpoint)
+router.get('/deadline', getDeadline);
 
 export default router;
 
