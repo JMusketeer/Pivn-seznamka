@@ -18,6 +18,16 @@ async function main() {
     update: {},
     create: { id: 2, type: 'Žena' },
   });
+  await prisma.gender.upsert({
+    where: { id: 3 },
+    update: {},
+    create: { id: 3, type: 'Jiné' },
+  });
+  await prisma.gender.upsert({
+    where: { id: 4 },
+    update: {},
+    create: { id: 4, type: 'Nechci uvádět' },
+  });
   console.log('Genders seeded.');
 
   // 2. Vytvoření lokací (Locations)
@@ -33,7 +43,25 @@ async function main() {
   });
   console.log('Locations seeded.');
 
-  // 3. Vytvoření testovacího uživatele
+  // 3. Vytvoření report listu (ReportList)
+  await prisma.reportList.upsert({
+    where: { id: 1 },
+    update: {},
+    create: { id: 1, name: 'Smrdí', weight: 50 },
+  });
+  await prisma.reportList.upsert({
+    where: { id: 2 },
+    update: {},
+    create: { id: 2, name: 'Nepřišel', weight: 80 },
+  });
+  await prisma.reportList.upsert({
+    where: { id: 3 },
+    update: {},
+    create: { id: 3, name: 'Nevhodné chování', weight: 100 },
+  });
+  console.log('ReportList seeded.');
+
+  // 4. Vytvoření testovacího uživatele
   await prisma.user.upsert({
     where: { email: 'test@example.com' },
     update: {},
@@ -49,6 +77,8 @@ async function main() {
     },
   });
   console.log('Test user seeded.');
+
+  console.log('Seeding finished.');
 
   console.log('Seeding finished.');
 }
