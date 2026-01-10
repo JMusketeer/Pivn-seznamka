@@ -1,13 +1,21 @@
 class Validators {
-  /// Validuje e-mail (jakýkoliv platný formát)
+  /// Validuje e-mail z domény @vse.cz
   static String? validateVseEmail(String? value) {
     if (value == null || value.isEmpty) {
       return 'E-mail je povinný';
     }
     
+    final trimmedValue = value.trim().toLowerCase();
+    
+    // Kontrola obecného formátu emailu
     final emailRegex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
-    if (!emailRegex.hasMatch(value)) {
+    if (!emailRegex.hasMatch(trimmedValue)) {
       return 'Zadejte platný e-mail';
+    }
+    
+    // Kontrola domény @vse.cz
+    if (!trimmedValue.endsWith('@vse.cz')) {
+      return 'E-mail musí být z domény @vse.cz';
     }
     
     return null;

@@ -20,9 +20,11 @@ class EmailTextField extends StatelessWidget {
       textInputAction: TextInputAction.next,
       decoration: InputDecoration(
         labelText: label ?? 'E-mail',
-        hintText: 'vas@email.com',
+        hintText: 'xname@vse.cz',
+        floatingLabelBehavior: FloatingLabelBehavior.always,
         prefixIcon: const Icon(Icons.email),
         border: const OutlineInputBorder(),
+        helperText: 'Pouze e-maily z domény @vse.cz',
       ),
       validator: Validators.validateVseEmail,
     );
