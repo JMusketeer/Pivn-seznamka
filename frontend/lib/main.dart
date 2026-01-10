@@ -42,7 +42,22 @@ class AuthWrapper extends StatelessWidget {
     return BlocBuilder<AuthBloc, AuthState>(
       builder: (context, state) {
         if (state is AuthAuthenticated) {
-          return const HomeScreen();
+          // Pokud je to první přihlášení, zobrazit ProfileScreen pro kontrolu a aktualizaci údajů
+          // Pokud je to znovu otevření aplikace, zobrazit HomeScreen
+          if (state.isFirstLogin) {
+            return BlocProvider.value(
+              value: context.read<AuthBloc>(),
+              child: BlocProvider(
+                create: (context) => Injection.userBloc
+                  ..add(LoadCurrentUserRequested())
+                  ..add(LoadGendersRequested()),
+                child: const ProfileScreen(isFirstLogin: true),
+              ),
+            );
+          } else {
+            // Znovu otevření aplikace - zobrazit HomeScreen
+            return const HomeScreen();
+          }
         } else {
           return const RegisterScreen();
         }
@@ -70,11 +85,14 @@ class HomeScreen extends StatelessWidget {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => BlocProvider(
-                        create: (context) => Injection.userBloc
-                          ..add(LoadCurrentUserRequested())
-                          ..add(LoadGendersRequested()),
-                        child: const ProfileScreen(),
+                      builder: (_) => BlocProvider.value(
+                        value: context.read<AuthBloc>(),
+                        child: BlocProvider(
+                          create: (context) => Injection.userBloc
+                            ..add(LoadCurrentUserRequested())
+                            ..add(LoadGendersRequested()),
+                          child: const ProfileScreen(),
+                        ),
                       ),
                     ),
                   );

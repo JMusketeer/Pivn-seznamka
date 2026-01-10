@@ -3,11 +3,17 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../application/user/user_bloc.dart';
 import '../../../../application/user/user_event.dart';
 import '../../../../application/user/user_state.dart';
+import '../../../../application/auth/auth_bloc.dart';
+import '../../../../application/auth/auth_event.dart';
+import '../../../../application/auth/auth_state.dart';
 import '../../../../data/models/user_models.dart';
 import '../../../../core/utils/validators.dart';
+import '../../../main.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+  final bool isFirstLogin;
+  
+  const ProfileScreen({super.key, this.isFirstLogin = false});
   
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -24,14 +30,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
   
   int? _selectedGenderId;
   bool _isEditing = false;
+  bool _hasShownDialog = false;
   List<Gender> _genders = [];
+  UserWithGender? _currentUser; // Uložit aktuálního uživatele lokálně
   
   @override
   void initState() {
     super.initState();
-    // Načíst aktuálního uživatele a gendery
-    context.read<UserBloc>().add(LoadCurrentUserRequested());
-    context.read<UserBloc>().add(LoadGendersRequested());
+    // Pokud je to první přihlášení, načíst data (jinak už jsou načtená z BlocProvider)
+    if (!widget.isFirstLogin) {
+      context.read<UserBloc>().add(LoadCurrentUserRequested());
+      context.read<UserBloc>().add(LoadGendersRequested());
+    }
+    
+    // Pokud je to první přihlášení, zobrazit výzvu k aktualizaci po načtení dat
+    if (widget.isFirstLogin) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        // Zobrazit dialog s výzvou k aktualizaci po načtení dat
+      });
+    }
   }
   
   @override
@@ -75,27 +92,89 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
   
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Můj profil'),
+  void _showUpdatePromptDialog(BuildContext context, UserWithGender user) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: const Text('Zkontrolujte své údaje'),
+        content: const Text(
+          'Zkontrolujte prosím své údaje a aktualizujte je, pokud se změnily od posledního přihlášení.',
+        ),
         actions: [
-          if (!_isEditing)
-            IconButton(
-              icon: const Icon(Icons.edit),
-              onPressed: () {
-                setState(() => _isEditing = true);
-              },
-            ),
+          TextButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+            },
+            child: const Text('Rozumím'),
+          ),
         ],
       ),
-      body: BlocConsumer<UserBloc, UserState>(
+    );
+  }
+  
+  @override
+  Widget build(BuildContext context) {
+    return BlocListener<AuthBloc, AuthState>(
+      listener: (context, state) {
+        // Pokud se uživatel odhlásí, AuthWrapper automaticky přesměruje na RegisterScreen
+        if (state is AuthUnauthenticated) {
+          // Navigace se provede automaticky přes AuthWrapper
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Můj profil'),
+          actions: [
+            if (!_isEditing && !widget.isFirstLogin)
+              IconButton(
+                icon: const Icon(Icons.edit),
+                onPressed: () {
+                  setState(() => _isEditing = true);
+                },
+              ),
+            if (widget.isFirstLogin)
+              IconButton(
+                icon: const Icon(Icons.home),
+                onPressed: () {
+                  // Navigovat na HomeScreen po dokončení aktualizace
+                  Navigator.of(context).pushReplacement(
+                    MaterialPageRoute(
+                      builder: (_) => const HomeScreen(),
+                    ),
+                  );
+                },
+              ),
+            IconButton(
+              icon: const Icon(Icons.logout),
+              onPressed: () {
+                context.read<AuthBloc>().add(LogoutRequested());
+              },
+            ),
+          ],
+        ),
+        body: BlocConsumer<UserBloc, UserState>(
         listener: (context, state) {
           if (state is UserLoaded) {
+            _currentUser = state.user; // Uložit user data
             _populateFields(state.user);
-            setState(() => _isEditing = false);
+            // Pokud je to první přihlášení, automaticky otevřít edit mode a zobrazit dialog
+            if (widget.isFirstLogin && !_isEditing && !_hasShownDialog) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) {
+                  setState(() {
+                    _isEditing = true;
+                    _hasShownDialog = true;
+                  });
+                  // Zobrazit dialog s výzvou k aktualizaci
+                  _showUpdatePromptDialog(context, state.user);
+                }
+              });
+            } else if (!widget.isFirstLogin) {
+              setState(() => _isEditing = false);
+            }
           } else if (state is UserUpdated) {
+            _currentUser = state.user; // Uložit aktualizovaná user data
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text('Profil byl úspěšně aktualizován'),
@@ -105,8 +184,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
             setState(() => _isEditing = false);
             // Znovu načíst uživatele pro aktualizaci UI
             context.read<UserBloc>().add(LoadCurrentUserRequested());
+            
+            // Pokud je to první přihlášení a data byla aktualizována, zobrazit možnost jít na HomeScreen
+            if (widget.isFirstLogin) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: const Text('Profil aktualizován! Můžete pokračovat na hlavní obrazovku.'),
+                  backgroundColor: Colors.green,
+                  action: SnackBarAction(
+                    label: 'Domů',
+                    textColor: Colors.white,
+                    onPressed: () {
+                      Navigator.of(context).pushReplacement(
+                        MaterialPageRoute(
+                          builder: (_) => const HomeScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              );
+            }
           } else if (state is GendersLoaded) {
             setState(() => _genders = state.genders);
+            // GendersLoaded nezmění user data, takže je necháme jak jsou
           } else if (state is UserError) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
@@ -117,12 +218,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
           }
         },
         builder: (context, state) {
-            if (state is UserLoading) {
+            // Pokud načítáme a nemáme user data, zobrazit loading
+            if (state is UserLoading && _currentUser == null) {
               return const Center(child: CircularProgressIndicator());
             }
             
-            if (state is UserLoaded || state is UserUpdated) {
-              final user = state is UserLoaded ? state.user : (state as UserUpdated).user;
+            // Zobrazit user data pokud je máme (buď z UserLoaded/UserUpdated nebo z lokální proměnné)
+            // GendersLoaded nezmění user data, takže můžeme zobrazit stávající data
+            if (_currentUser != null) {
+              final user = _currentUser!;
               
               return SingleChildScrollView(
                 padding: const EdgeInsets.all(16.0),
@@ -131,6 +235,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      // Banner s výzvou k aktualizaci (při prvním přihlášení)
+                      if (widget.isFirstLogin)
+                        Container(
+                          padding: const EdgeInsets.all(16.0),
+                          margin: const EdgeInsets.only(bottom: 16.0),
+                          decoration: BoxDecoration(
+                            color: Colors.blue.shade50,
+                            borderRadius: BorderRadius.circular(8.0),
+                            border: Border.all(color: Colors.blue.shade200),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(Icons.info_outline, color: Colors.blue.shade700),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  'Zkontrolujte a aktualizujte své údaje, pokud se změnily od posledního přihlášení.',
+                                  style: TextStyle(color: Colors.blue.shade900),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       // Email (read-only)
                       TextFormField(
                         initialValue: user.email,
@@ -283,6 +410,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   setState(() => _isEditing = false);
                                   // Znovu načíst data pro reset
                                   context.read<UserBloc>().add(LoadCurrentUserRequested());
+                                  // Pokud je to první přihlášení a uživatel zruší, nabídnout možnost jít na HomeScreen
+                                  if (widget.isFirstLogin) {
+                                    showDialog(
+                                      context: context,
+                                      builder: (context) => AlertDialog(
+                                        title: const Text('Přeskočit aktualizaci?'),
+                                        content: const Text(
+                                          'Můžete aktualizovat své údaje později. Chcete pokračovat na hlavní obrazovku?',
+                                        ),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () => Navigator.of(context).pop(),
+                                            child: const Text('Zůstat'),
+                                          ),
+                                          TextButton(
+                                            onPressed: () {
+                                              Navigator.of(context).pop();
+                                              Navigator.of(context).pushReplacement(
+                                                MaterialPageRoute(
+                                                  builder: (_) => const HomeScreen(),
+                                                ),
+                                              );
+                                            },
+                                            child: const Text('Pokračovat'),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  }
                                 },
                           child: const Text('Zrušit'),
                         ),
@@ -315,6 +471,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             
           return const Center(child: Text('Načítání...'));
         },
+        ),
       ),
     );
   }

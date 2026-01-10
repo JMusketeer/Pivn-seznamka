@@ -25,11 +25,12 @@ class AuthCodeSent extends AuthState {
 
 class AuthAuthenticated extends AuthState {
   final User user;
+  final bool isFirstLogin; // true pouze při prvním přihlášení (po verify), false při checkAuthStatus
   
-  const AuthAuthenticated(this.user);
+  const AuthAuthenticated(this.user, {this.isFirstLogin = false});
   
   @override
-  List<Object?> get props => [user];
+  List<Object?> get props => [user, isFirstLogin];
 }
 
 class AuthError extends AuthState {
