@@ -1,5 +1,18 @@
 import { prisma } from '../lib/prisma.js';
-import { REQUEST_DEADLINE_HOUR, REQUEST_DEADLINE_MINUTE } from '../systemVariables.js';
+import { REQUEST_DEADLINE_HOUR, REQUEST_DEADLINE_MINUTE, ALLOWED_PREFERRED_LANGUAGES } from '../systemVariables.js';
+
+/**
+ * Validuje preferovaný jazyk.
+ * @param {number} preferredLanguage - Hodnota preferovaného jazyka
+ * @returns {string|null} - Error message nebo null pokud je validní
+ */
+const validatePreferredLanguage = (preferredLanguage) => {
+  if (!ALLOWED_PREFERRED_LANGUAGES.includes(preferredLanguage)) {
+    const allowedValues = ALLOWED_PREFERRED_LANGUAGES.join(' nebo ');
+    return `Preferovaný jazyk musí být hodnota ${allowedValues}.`;
+  }
+  return null;
+};
 
 /**
  * Vytvoří nový request uživatele.
@@ -11,7 +24,7 @@ import { REQUEST_DEADLINE_HOUR, REQUEST_DEADLINE_MINUTE } from '../systemVariabl
  * @param {Object} res - Express response objekt
  */
 export const createRequest = async (req, res) => {
-  const { numOfPeople, numOfBeers, idLocation, sameGender } = req.body;
+  const { numOfPeople, numOfBeers, idLocation, sameGender, preferredLanguage } = req.body;
   const userEmail = req.user.email; // Email z middleware
 
   try {
@@ -61,6 +74,10 @@ export const createRequest = async (req, res) => {
       return res.status(400).json({ error: 'Preference stejného pohlaví je vyžadována.' });
     }
 
+    if (preferredLanguage === undefined || preferredLanguage === null) {
+      return res.status(400).json({ error: 'Preferovaný jazyk je vyžadován.' });
+    }
+
     // 2. Validace typů a hodnot
     if (typeof numOfPeople !== 'number' || !Number.isInteger(numOfPeople) || ![1, 2, 3].includes(numOfPeople)) {
       return res.status(400).json({ error: 'Počet lidí musí být hodnota 1, 2 nebo 3.' });
@@ -76,6 +93,11 @@ export const createRequest = async (req, res) => {
 
     if (typeof sameGender !== 'boolean') {
       return res.status(400).json({ error: 'Preference stejného pohlaví musí být boolean hodnota.' });
+    }
+
+    const preferredLanguageError = validatePreferredLanguage(preferredLanguage);
+    if (preferredLanguageError) {
+      return res.status(400).json({ error: preferredLanguageError });
     }
 
     // 2.1. Pokud sameGender je true, ověříme, že uživatel má idGender 1, 2 nebo 3
@@ -110,6 +132,7 @@ export const createRequest = async (req, res) => {
         numOfBeers: numOfBeers,
         idLocation: idLocation,
         sameGender: sameGender,
+        preferredLanguage: preferredLanguage,
         emailUser: userEmail,
         date: today,
         idGroup: null, // Bude přiřazeno později při párování
@@ -242,7 +265,7 @@ export const deleteRequest = async (req, res) => {
  * @param {Object} res - Express response objekt
  */
 export const updateRequest = async (req, res) => {
-  const { numOfPeople, numOfBeers, idLocation, sameGender } = req.body;
+  const { numOfPeople, numOfBeers, idLocation, sameGender, preferredLanguage } = req.body;
   const userEmail = req.user.email; // Email z middleware
 
   try {
@@ -328,6 +351,14 @@ export const updateRequest = async (req, res) => {
         }
       }
       updateData.sameGender = sameGender;
+    }
+
+    if (preferredLanguage !== undefined && preferredLanguage !== null) {
+      const preferredLanguageError = validatePreferredLanguage(preferredLanguage);
+      if (preferredLanguageError) {
+        return res.status(400).json({ error: preferredLanguageError });
+      }
+      updateData.preferredLanguage = preferredLanguage;
     }
 
     // 5. Pokud nejsou žádná data k aktualizaci

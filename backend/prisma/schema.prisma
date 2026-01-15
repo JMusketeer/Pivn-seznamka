@@ -73,14 +73,15 @@ model Pub {
 }
 
 model Request {
-  id           Int      @id @default(autoincrement())
-  numOfPeople  Int?     @map("num_of_people") @db.SmallInt
-  numOfBeers   Int?     @map("num_of_beers") @db.SmallInt
-  idLocation   Int?     @map("id_location")
-  sameGender   Boolean? @map("same_gender")
-  emailUser    String?  @map("email_user") @db.VarChar(100)
-  date         DateTime? @db.Date
-  idGroup      Int?     @map("id_group")
+  id               Int      @id @default(autoincrement())
+  numOfPeople      Int?     @map("num_of_people") @db.SmallInt
+  numOfBeers       Int?     @map("num_of_beers") @db.SmallInt
+  idLocation       Int?     @map("id_location")
+  sameGender       Boolean? @map("same_gender")
+  preferredLanguage Int?    @map("preferred_language") @db.SmallInt
+  emailUser        String?  @map("email_user") @db.VarChar(100)
+  date             DateTime? @db.Date
+  idGroup          Int?     @map("id_group")
 
   location Location? @relation(fields: [idLocation], references: [id], onDelete: SetNull, onUpdate: Cascade)
   user     User?     @relation("UserRequests", fields: [emailUser], references: [email], onDelete: SetNull, onUpdate: Cascade)
