@@ -23,8 +23,6 @@ model User {
 
   gender        Gender?    @relation(fields: [idGender], references: [id], onDelete: SetNull, onUpdate: Cascade)
   requests      Request[]  @relation("UserRequests")
-  reportedAs    Report[]   @relation("ReportedUser")
-  reportedBy    Report[]   @relation("ReporterUser")
   loginCodes    LoginCode[] @relation("UserLoginCodes")
 
   @@map("user")
@@ -66,6 +64,7 @@ model Group {
   location Location? @relation(fields: [idLocation], references: [id], onDelete: SetNull, onUpdate: Cascade)
   pubs     Pub[]
   requests Request[]
+  reports  Report[]
 
   @@map("group")
 }
@@ -116,10 +115,10 @@ model Report {
   idReportList Int?     @map("id_report_list") @db.SmallInt
   reportedUser String?  @map("reported_user") @db.VarChar(100)
   reporterUser String?   @map("reporter_user") @db.VarChar(100)
+  idGroup      Int?     @map("id_group")
 
   reportList ReportList? @relation(fields: [idReportList], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  reported   User?       @relation("ReportedUser", fields: [reportedUser], references: [email], onDelete: Cascade, onUpdate: Cascade)
-  reporter   User?       @relation("ReporterUser", fields: [reporterUser], references: [email], onDelete: Cascade, onUpdate: Cascade)
+  group      Group?      @relation(fields: [idGroup], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
   @@map("report")
 }

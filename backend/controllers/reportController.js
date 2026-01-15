@@ -9,7 +9,7 @@ import { prisma } from '../lib/prisma.js';
  * @param {Object} res - Express response objekt
  */
 export const createReport = async (req, res) => {
-  const { reportedUser, idReportList } = req.body;
+  const { reportedUser, idReportList, idGroup } = req.body;
   const reporterUser = req.user.email; // Email z middleware
 
   try {
@@ -22,6 +22,10 @@ export const createReport = async (req, res) => {
       return res.status(400).json({ error: 'Důvod nahlášení je vyžadován.' });
     }
 
+    if (idGroup === undefined || idGroup === null) {
+      return res.status(400).json({ error: 'ID skupiny je vyžadováno.' });
+    }
+
     // 2. Validace typů
     if (typeof reportedUser !== 'string' || reportedUser.trim() === '') {
       return res.status(400).json({ error: 'Email nahlášeného uživatele nesmí být prázdný.' });
@@ -29,6 +33,10 @@ export const createReport = async (req, res) => {
 
     if (typeof idReportList !== 'number' || !Number.isInteger(idReportList)) {
       return res.status(400).json({ error: 'Důvod nahlášení musí být číslo.' });
+    }
+
+    if (typeof idGroup !== 'number' || !Number.isInteger(idGroup)) {
+      return res.status(400).json({ error: 'ID skupiny musí být číslo.' });
     }
 
     // 3. Kontrola, zda uživatel nenahlásil sám sebe
@@ -58,26 +66,75 @@ export const createReport = async (req, res) => {
       });
     }
 
-    // 6. Vytvoření reportu v databázi
+    // 6. Ověření existence skupiny
+    const groupExists = await prisma.group.findUnique({
+      where: { id: idGroup },
+    });
+
+    if (!groupExists) {
+      return res.status(400).json({ 
+        error: `Skupina s ID ${idGroup} neexistuje.` 
+      });
+    }
+
+    // 7. Ověření, že oba uživatelé jsou ve stejné skupině
+    const reporterRequest = await prisma.request.findFirst({
+      where: {
+        emailUser: reporterUser,
+        idGroup: idGroup,
+      },
+    });
+
+    const reportedRequest = await prisma.request.findFirst({
+      where: {
+        emailUser: reportedUser,
+        idGroup: idGroup,
+      },
+    });
+
+    if (!reporterRequest) {
+      return res.status(400).json({ 
+        error: 'Nejste členem této skupiny.' 
+      });
+    }
+
+    if (!reportedRequest) {
+      return res.status(400).json({ 
+        error: 'Nahlášený uživatel není členem této skupiny.' 
+      });
+    }
+
+    // 8. Kontrola omezení: v rámci jedné skupiny může uživatel nahlásit druhého uživatele za každý důvod pouze jednou
+    const existingReport = await prisma.report.findFirst({
+      where: {
+        reporterUser: reporterUser,
+        reportedUser: reportedUser,
+        idGroup: idGroup,
+        idReportList: idReportList,
+      },
+    });
+
+    if (existingReport) {
+      return res.status(400).json({ 
+        error: 'Tento uživatel už byl v této skupině nahlášen za tento důvod.' 
+      });
+    }
+
+    // 9. Vytvoření reportu v databázi
     const newReport = await prisma.report.create({
       data: {
         reportedUser: reportedUser,
         reporterUser: reporterUser,
         idReportList: idReportList,
+        idGroup: idGroup,
       },
       include: {
         reportList: true,
-        reported: {
-          select: {
-            email: true,
-            name: true,
-            surname: true,
-          },
-        },
+        group: true,
       },
     });
 
-    // 7. Vrátíme vytvořený report
+    // 10. Vrátíme vytvořený report
     res.status(201).json({
       message: 'Report byl úspěšně vytvořen.',
       report: newReport,
@@ -107,13 +164,7 @@ export const getMyReports = async (req, res) => {
       },
       include: {
         reportList: true,
-        reported: {
-          select: {
-            email: true,
-            name: true,
-            surname: true,
-          },
-        },
+        group: true,
       },
       orderBy: {
         id: 'desc', // Nejnovější první
@@ -151,6 +202,82 @@ export const getReportList = async (req, res) => {
     res.status(200).json(reportLists);
   } catch (error) {
     console.error('Chyba při získávání důvodů nahlášení:', error);
+    res.status(500).json({ error: 'Při zpracování požadavku nastala interní chyba serveru.' });
+  }
+};
+
+/**
+ * Získá součet vah všech reportů napsaných na daného uživatele.
+ * Veřejný endpoint (nevyžaduje autentizaci).
+ *
+ * @param {Object} req - Express request objekt
+ * @param {Object} res - Express response objekt
+ */
+export const getUserReportWeight = async (req, res) => {
+  const { email } = req.body;
+
+  try {
+    // 1. Validace parametru
+    if (!email) {
+      return res.status(400).json({ error: 'Email uživatele je vyžadován.' });
+    }
+
+    // 2. Ověření existence uživatele
+    const userExists = await prisma.user.findUnique({
+      where: { email: email },
+    });
+
+    if (!userExists) {
+      return res.status(404).json({ 
+        error: `Uživatel s emailem ${email} neexistuje.` 
+      });
+    }
+
+    // 3. Najdeme všechny reporty napsané na daného uživatele
+    const reports = await prisma.report.findMany({
+      where: {
+        reportedUser: email,
+      },
+      include: {
+        reportList: true,
+      },
+    });
+
+    // 4. Sečteme váhy všech reportů
+    let totalWeight = 0;
+    const weightByReason = {};
+
+    reports.forEach((report) => {
+      if (report.reportList && report.reportList.weight !== null && report.reportList.weight !== undefined) {
+        const weight = report.reportList.weight;
+        totalWeight += weight;
+
+        // Seskupíme podle důvodu nahlášení
+        const reasonId = report.idReportList;
+        const reasonName = report.reportList.name || `Důvod ${reasonId}`;
+        
+        if (!weightByReason[reasonId]) {
+          weightByReason[reasonId] = {
+            id: reasonId,
+            name: reasonName,
+            weight: 0,
+            count: 0,
+          };
+        }
+        weightByReason[reasonId].weight += weight;
+        weightByReason[reasonId].count += 1;
+      }
+    });
+
+    // 5. Vrátíme součet vah a detailní rozpis
+    res.status(200).json({
+      email: email,
+      totalWeight: totalWeight,
+      totalReports: reports.length,
+      weightByReason: Object.values(weightByReason),
+    });
+  } catch (error) {
+    console.error('Chyba při získávání váhy reportů:', error);
     res.status(500).json({ error: 'Při zpracování požadavku nastala interní chyba serveru.' });
   }
 };
