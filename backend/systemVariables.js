@@ -3,7 +3,7 @@
  */
 
 // Časový limit pro vytváření a mazání requestů
-export const REQUEST_DEADLINE_HOUR = 17;
+export const REQUEST_DEADLINE_HOUR = 24;
 export const REQUEST_DEADLINE_MINUTE = 0;
 
 // Časový limit pro uzavření hlasování hospody
