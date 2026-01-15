@@ -50,6 +50,30 @@ export const getLocations = async (req, res) => {
 };
 
 /**
+ * Získá seznam všech jazyků.
+ * Veřejný endpoint (nevyžaduje autentizaci).
+ * 
+ * @param {Object} req - Express request objekt
+ * @param {Object} res - Express response objekt
+ */
+export const getLanguages = async (req, res) => {
+  try {
+    // Získáme všechny jazyky z databáze
+    const languages = await prisma.language.findMany({
+      orderBy: {
+        id: 'asc', // Seřadíme podle ID
+      },
+    });
+
+    // Vrátíme seznam jazyků
+    res.status(200).json(languages);
+  } catch (error) {
+    console.error('Chyba při získávání jazyků:', error);
+    res.status(500).json({ error: 'Při zpracování požadavku nastala interní chyba serveru.' });
+  }
+};
+
+/**
  * Získá časový limit pro vytváření a mazání requestů.
  * Veřejný endpoint (nevyžaduje autentizaci).
  * 

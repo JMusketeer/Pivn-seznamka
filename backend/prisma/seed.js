@@ -43,6 +43,19 @@ async function main() {
   });
   console.log('Locations seeded.');
 
+  // 2.1. Vytvoření jazyků (Languages)
+  await prisma.language.upsert({
+    where: { id: 1 },
+    update: {},
+    create: { id: 1, name: 'Čeština' },
+  });
+  await prisma.language.upsert({
+    where: { id: 2 },
+    update: {},
+    create: { id: 2, name: 'Angličtina' },
+  });
+  console.log('Languages seeded.');
+
   // 3. Vytvoření report listu (ReportList)
   await prisma.reportList.upsert({
     where: { id: 1 },

@@ -1,5 +1,31 @@
 import { prisma } from '../lib/prisma.js';
-import { REQUEST_DEADLINE_HOUR, REQUEST_DEADLINE_MINUTE } from '../systemVariables.js';
+import { REQUEST_DEADLINE_HOUR, REQUEST_DEADLINE_MINUTE, ARRIVAL_TIME_WINDOW_HOURS, PUB_VOTING_DEADLINE_HOUR, PUB_VOTING_DEADLINE_MINUTE } from '../systemVariables.js';
+
+/**
+ * Validuje preferovaný jazyk - kontroluje, zda jazyk existuje v databázi.
+ * @param {number} idPreferredLanguage - ID preferovaného jazyka
+ * @returns {Promise<string|null>} - Error message nebo null pokud je validní
+ */
+const validatePreferredLanguage = async (idPreferredLanguage) => {
+  if (idPreferredLanguage === undefined || idPreferredLanguage === null) {
+    return 'Preferovaný jazyk je vyžadován.';
+  }
+
+  if (typeof idPreferredLanguage !== 'number' || !Number.isInteger(idPreferredLanguage)) {
+    return 'Preferovaný jazyk musí být číslo.';
+  }
+
+  // Kontrola existence jazyka v databázi
+  const language = await prisma.language.findUnique({
+    where: { id: idPreferredLanguage },
+  });
+
+  if (!language) {
+    return 'Neplatný preferovaný jazyk.';
+  }
+
+  return null;
+};
 
 /**
  * Vytvoří nový request uživatele.
@@ -11,7 +37,7 @@ import { REQUEST_DEADLINE_HOUR, REQUEST_DEADLINE_MINUTE } from '../systemVariabl
  * @param {Object} res - Express response objekt
  */
 export const createRequest = async (req, res) => {
-  const { numOfPeople, numOfBeers, idLocation, sameGender } = req.body;
+  const { numOfPeople, numOfBeers, idLocation, sameGender, idPreferredLanguage } = req.body;
   const userEmail = req.user.email; // Email z middleware
 
   try {
@@ -61,6 +87,10 @@ export const createRequest = async (req, res) => {
       return res.status(400).json({ error: 'Preference stejného pohlaví je vyžadována.' });
     }
 
+    if (idPreferredLanguage === undefined || idPreferredLanguage === null) {
+      return res.status(400).json({ error: 'Preferovaný jazyk je vyžadován.' });
+    }
+
     // 2. Validace typů a hodnot
     if (typeof numOfPeople !== 'number' || !Number.isInteger(numOfPeople) || ![1, 2, 3].includes(numOfPeople)) {
       return res.status(400).json({ error: 'Počet lidí musí být hodnota 1, 2 nebo 3.' });
@@ -76,6 +106,11 @@ export const createRequest = async (req, res) => {
 
     if (typeof sameGender !== 'boolean') {
       return res.status(400).json({ error: 'Preference stejného pohlaví musí být boolean hodnota.' });
+    }
+
+    const preferredLanguageError = await validatePreferredLanguage(idPreferredLanguage);
+    if (preferredLanguageError) {
+      return res.status(400).json({ error: preferredLanguageError });
     }
 
     // 2.1. Pokud sameGender je true, ověříme, že uživatel má idGender 1, 2 nebo 3
@@ -110,6 +145,7 @@ export const createRequest = async (req, res) => {
         numOfBeers: numOfBeers,
         idLocation: idLocation,
         sameGender: sameGender,
+        idPreferredLanguage: idPreferredLanguage,
         emailUser: userEmail,
         date: today,
         idGroup: null, // Bude přiřazeno později při párování
@@ -242,7 +278,7 @@ export const deleteRequest = async (req, res) => {
  * @param {Object} res - Express response objekt
  */
 export const updateRequest = async (req, res) => {
-  const { numOfPeople, numOfBeers, idLocation, sameGender } = req.body;
+  const { numOfPeople, numOfBeers, idLocation, sameGender, idPreferredLanguage } = req.body;
   const userEmail = req.user.email; // Email z middleware
 
   try {
@@ -330,6 +366,14 @@ export const updateRequest = async (req, res) => {
       updateData.sameGender = sameGender;
     }
 
+    if (idPreferredLanguage !== undefined && idPreferredLanguage !== null) {
+      const preferredLanguageError = await validatePreferredLanguage(idPreferredLanguage);
+      if (preferredLanguageError) {
+        return res.status(400).json({ error: preferredLanguageError });
+      }
+      updateData.idPreferredLanguage = idPreferredLanguage;
+    }
+
     // 5. Pokud nejsou žádná data k aktualizaci
     if (Object.keys(updateData).length === 0) {
       return res.status(400).json({ error: 'Nebyly poskytnuty žádné údaje k aktualizaci.' });
@@ -351,6 +395,161 @@ export const updateRequest = async (req, res) => {
     });
   } catch (error) {
     console.error('Chyba při úpravě requestu:', error);
+    res.status(500).json({ error: 'Při zpracování požadavku nastala interní chyba serveru.' });
+  }
+};
+
+/**
+ * Nastaví nebo aktualizuje čas příchodu uživatele na sraz.
+ * Vyžaduje JWT token v Authorization headeru (middleware authenticateToken).
+ * Uživatel musí být přiřazen do skupiny (idGroup musí být nastaven).
+ * Čas příchodu lze zapsat pouze v časovém okně (od deadline do deadline + 2 hodiny).
+ * 
+ * @param {Object} req - Express request objekt
+ * @param {Object} res - Express response objekt
+ */
+export const setArrivalTime = async (req, res) => {
+  const { arrivalTime } = req.body;
+  const userEmail = req.user.email; // Email z middleware
+
+  try {
+    // 1. Nastavení aktuálního data (jen datum, bez času)
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    // 2. Najdeme request uživatele pro dnešní den
+    const existingRequest = await prisma.request.findFirst({
+      where: {
+        emailUser: userEmail,
+        date: today,
+      },
+    });
+
+    if (!existingRequest) {
+      return res.status(404).json({ error: 'Pro dnešní den nemáte žádný request.' });
+    }
+
+    // 3. Kontrola, zda je uživatel přiřazen do skupiny
+    if (!existingRequest.idGroup) {
+      return res.status(400).json({ 
+        error: 'Čas příchodu lze zapsat pouze po přiřazení do skupiny.' 
+      });
+    }
+
+    // 4. Validace arrivalTime (očekáváme čas ve formátu "HH:mm" nebo "HH:mm:ss")
+    if (arrivalTime === undefined || arrivalTime === null) {
+      return res.status(400).json({ error: 'Čas příchodu je vyžadován.' });
+    }
+
+    // Parsování času (očekáváme formát "HH:mm" nebo "HH:mm:ss")
+    const timePattern = /^([0-1]?[0-9]|2[0-3]):([0-5][0-9])(:([0-5][0-9]))?$/;
+    if (typeof arrivalTime !== 'string' || !timePattern.test(arrivalTime)) {
+      return res.status(400).json({ error: 'Neplatný formát času příchodu. Očekává se formát HH:mm nebo HH:mm:ss.' });
+    }
+
+    const [hours, minutes] = arrivalTime.split(':').map(Number);
+    if (hours === undefined || minutes === undefined || hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
+      return res.status(400).json({ error: 'Neplatný čas příchodu.' });
+    }
+
+    // Vytvoření DateTime s dnešním datem a zadaným časem pro validaci
+    const arrivalDateTime = new Date(today);
+    arrivalDateTime.setHours(hours, minutes, 0, 0);
+
+    // 5. Kontrola časového okna (od konce hlasování hospody do konce hlasování + 2 hodiny)
+    const votingDeadline = new Date(today);
+    votingDeadline.setHours(PUB_VOTING_DEADLINE_HOUR, PUB_VOTING_DEADLINE_MINUTE, 0, 0);
+    
+    const windowEnd = new Date(votingDeadline);
+    windowEnd.setHours(votingDeadline.getHours() + ARRIVAL_TIME_WINDOW_HOURS);
+
+    // Kontrola, zda je arrivalTime v časovém okně (od konce hlasování hospody do konce hlasování + 2 hodiny)
+    if (arrivalDateTime < votingDeadline || arrivalDateTime > windowEnd) {
+      const deadlineTime = `${PUB_VOTING_DEADLINE_HOUR}:${PUB_VOTING_DEADLINE_MINUTE.toString().padStart(2, '0')}`;
+      const windowEndHours = votingDeadline.getHours() + ARRIVAL_TIME_WINDOW_HOURS;
+      const windowEndTime = `${windowEndHours}:${PUB_VOTING_DEADLINE_MINUTE.toString().padStart(2, '0')}`;
+      return res.status(400).json({ 
+        error: `Čas příchodu musí být v časovém okně od ${deadlineTime} do ${windowEndTime}.` 
+      });
+    }
+
+    // 7. Aktualizace requestu s časem příchodu (Prisma uloží jen čas díky @db.Time)
+    const updatedRequest = await prisma.request.update({
+      where: { id: existingRequest.id },
+      data: {
+        arrivalTime: arrivalDateTime,
+      },
+      include: {
+        location: true,
+        group: true,
+      },
+    });
+
+    // 8. Vrátíme aktualizovaný request
+    res.status(200).json({
+      message: 'Čas příchodu byl úspěšně nastaven.',
+      request: updatedRequest,
+    });
+  } catch (error) {
+    console.error('Chyba při nastavení času příchodu:', error);
+    res.status(500).json({ error: 'Při zpracování požadavku nastala interní chyba serveru.' });
+  }
+};
+
+/**
+ * Získá čas příchodu uživatele na sraz.
+ * Vyžaduje JWT token v Authorization headeru (middleware authenticateToken).
+ * Vrátí čas příchodu uživatele pro dnešní den (pokud existuje a je nastaven).
+ * 
+ * @param {Object} req - Express request objekt
+ * @param {Object} res - Express response objekt
+ */
+export const getArrivalTime = async (req, res) => {
+  const userEmail = req.user.email; // Email z middleware
+
+  try {
+    // 1. Nastavení aktuálního data (jen datum, bez času)
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    // 2. Najdeme request uživatele pro dnešní den
+    const request = await prisma.request.findFirst({
+      where: {
+        emailUser: userEmail,
+        date: today,
+      },
+      select: {
+        id: true,
+        arrivalTime: true,
+        idGroup: true,
+      },
+    });
+
+    // 3. Pokud request neexistuje nebo není přiřazen do skupiny
+    if (!request) {
+      return res.status(404).json({ error: 'Pro dnešní den nemáte žádný request.' });
+    }
+
+    if (!request.idGroup) {
+      return res.status(400).json({ 
+        error: 'Nejste ještě přiřazeni do skupiny.' 
+      });
+    }
+
+    // 4. Vrátíme čas příchodu (formátujeme jako HH:mm)
+    let arrivalTimeFormatted = null;
+    if (request.arrivalTime) {
+      const time = new Date(request.arrivalTime);
+      const hours = time.getHours().toString().padStart(2, '0');
+      const minutes = time.getMinutes().toString().padStart(2, '0');
+      arrivalTimeFormatted = `${hours}:${minutes}`;
+    }
+
+    res.status(200).json({
+      arrivalTime: arrivalTimeFormatted,
+    });
+  } catch (error) {
+    console.error('Chyba při získávání času příchodu:', error);
     res.status(500).json({ error: 'Při zpracování požadavku nastala interní chyba serveru.' });
   }
 };
