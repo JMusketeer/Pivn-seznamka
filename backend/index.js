@@ -3,6 +3,7 @@ import authRoutes from './routes/authRoutes.js'; // Importujeme auth router
 import userRoutes from './routes/userRoutes.js'; // Importujeme user router
 import requestRoutes from './routes/requestRoutes.js'; // Importujeme request router
 import referenceRoutes from './routes/referenceRoutes.js'; // Importujeme reference router
+import reportRoutes from './routes/reportRoutes.js'; // Importujeme report router
 import dotenv from 'dotenv';
 
 // Načte proměnné z .env souboru do process.env
@@ -33,6 +34,8 @@ app.use('/api/user', userRoutes);
 app.use('/api/request', requestRoutes);
 // Všechny routy definované v referenceRoutes budou mít prefix /api/reference
 app.use('/api/reference', referenceRoutes);
+// Všechny routy definované v reportRoutes budou mít prefix /api/report
+app.use('/api/report', reportRoutes);
 
 // 4. Spuštění serveru
 // Nasloucháme na 0.0.0.0, aby byl server přístupný z jiných zařízení v síti
