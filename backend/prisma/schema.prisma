@@ -79,6 +79,7 @@ model Request {
   idLocation       Int?     @map("id_location")
   sameGender       Boolean? @map("same_gender")
   preferredLanguage Int?    @map("preferred_language") @db.SmallInt
+  arrivalTime      DateTime? @map("arrival_time") @db.Time
   emailUser        String?  @map("email_user") @db.VarChar(100)
   date             DateTime? @db.Date
   idGroup          Int?     @map("id_group")
