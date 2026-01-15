@@ -39,6 +39,15 @@ model Gender {
   @@map("gender")
 }
 
+model Language {
+  id    Int     @id @db.SmallInt
+  name  String?
+
+  requests Request[]
+
+  @@map("language")
+}
+
 model Location {
   id   Int     @id
   name String?
@@ -78,15 +87,16 @@ model Request {
   numOfBeers       Int?     @map("num_of_beers") @db.SmallInt
   idLocation       Int?     @map("id_location")
   sameGender       Boolean? @map("same_gender")
-  preferredLanguage Int?    @map("preferred_language") @db.SmallInt
+  idPreferredLanguage Int?  @map("id_preferred_language") @db.SmallInt
   arrivalTime      DateTime? @map("arrival_time") @db.Time
   emailUser        String?  @map("email_user") @db.VarChar(100)
   date             DateTime? @db.Date
   idGroup          Int?     @map("id_group")
 
-  location Location? @relation(fields: [idLocation], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  user     User?     @relation("UserRequests", fields: [emailUser], references: [email], onDelete: SetNull, onUpdate: Cascade)
-  group    Group?    @relation(fields: [idGroup], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  location         Location? @relation(fields: [idLocation], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  preferredLanguage Language? @relation(fields: [idPreferredLanguage], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  user             User?     @relation("UserRequests", fields: [emailUser], references: [email], onDelete: SetNull, onUpdate: Cascade)
+  group            Group?    @relation(fields: [idGroup], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
   @@map("request")
 }

@@ -1,16 +1,29 @@
 import { prisma } from '../lib/prisma.js';
-import { REQUEST_DEADLINE_HOUR, REQUEST_DEADLINE_MINUTE, ALLOWED_PREFERRED_LANGUAGES, ARRIVAL_TIME_WINDOW_HOURS, PUB_VOTING_DEADLINE_HOUR, PUB_VOTING_DEADLINE_MINUTE } from '../systemVariables.js';
+import { REQUEST_DEADLINE_HOUR, REQUEST_DEADLINE_MINUTE, ARRIVAL_TIME_WINDOW_HOURS, PUB_VOTING_DEADLINE_HOUR, PUB_VOTING_DEADLINE_MINUTE } from '../systemVariables.js';
 
 /**
- * Validuje preferovaný jazyk.
- * @param {number} preferredLanguage - Hodnota preferovaného jazyka
- * @returns {string|null} - Error message nebo null pokud je validní
+ * Validuje preferovaný jazyk - kontroluje, zda jazyk existuje v databázi.
+ * @param {number} idPreferredLanguage - ID preferovaného jazyka
+ * @returns {Promise<string|null>} - Error message nebo null pokud je validní
  */
-const validatePreferredLanguage = (preferredLanguage) => {
-  if (!ALLOWED_PREFERRED_LANGUAGES.includes(preferredLanguage)) {
-    const allowedValues = ALLOWED_PREFERRED_LANGUAGES.join(' nebo ');
-    return `Preferovaný jazyk musí být hodnota ${allowedValues}.`;
+const validatePreferredLanguage = async (idPreferredLanguage) => {
+  if (idPreferredLanguage === undefined || idPreferredLanguage === null) {
+    return 'Preferovaný jazyk je vyžadován.';
   }
+
+  if (typeof idPreferredLanguage !== 'number' || !Number.isInteger(idPreferredLanguage)) {
+    return 'Preferovaný jazyk musí být číslo.';
+  }
+
+  // Kontrola existence jazyka v databázi
+  const language = await prisma.language.findUnique({
+    where: { id: idPreferredLanguage },
+  });
+
+  if (!language) {
+    return 'Neplatný preferovaný jazyk.';
+  }
+
   return null;
 };
 
@@ -24,7 +37,7 @@ const validatePreferredLanguage = (preferredLanguage) => {
  * @param {Object} res - Express response objekt
  */
 export const createRequest = async (req, res) => {
-  const { numOfPeople, numOfBeers, idLocation, sameGender, preferredLanguage } = req.body;
+  const { numOfPeople, numOfBeers, idLocation, sameGender, idPreferredLanguage } = req.body;
   const userEmail = req.user.email; // Email z middleware
 
   try {
@@ -74,7 +87,7 @@ export const createRequest = async (req, res) => {
       return res.status(400).json({ error: 'Preference stejného pohlaví je vyžadována.' });
     }
 
-    if (preferredLanguage === undefined || preferredLanguage === null) {
+    if (idPreferredLanguage === undefined || idPreferredLanguage === null) {
       return res.status(400).json({ error: 'Preferovaný jazyk je vyžadován.' });
     }
 
@@ -95,7 +108,7 @@ export const createRequest = async (req, res) => {
       return res.status(400).json({ error: 'Preference stejného pohlaví musí být boolean hodnota.' });
     }
 
-    const preferredLanguageError = validatePreferredLanguage(preferredLanguage);
+    const preferredLanguageError = await validatePreferredLanguage(idPreferredLanguage);
     if (preferredLanguageError) {
       return res.status(400).json({ error: preferredLanguageError });
     }
@@ -132,7 +145,7 @@ export const createRequest = async (req, res) => {
         numOfBeers: numOfBeers,
         idLocation: idLocation,
         sameGender: sameGender,
-        preferredLanguage: preferredLanguage,
+        idPreferredLanguage: idPreferredLanguage,
         emailUser: userEmail,
         date: today,
         idGroup: null, // Bude přiřazeno později při párování
@@ -265,7 +278,7 @@ export const deleteRequest = async (req, res) => {
  * @param {Object} res - Express response objekt
  */
 export const updateRequest = async (req, res) => {
-  const { numOfPeople, numOfBeers, idLocation, sameGender, preferredLanguage } = req.body;
+  const { numOfPeople, numOfBeers, idLocation, sameGender, idPreferredLanguage } = req.body;
   const userEmail = req.user.email; // Email z middleware
 
   try {
@@ -353,12 +366,12 @@ export const updateRequest = async (req, res) => {
       updateData.sameGender = sameGender;
     }
 
-    if (preferredLanguage !== undefined && preferredLanguage !== null) {
-      const preferredLanguageError = validatePreferredLanguage(preferredLanguage);
+    if (idPreferredLanguage !== undefined && idPreferredLanguage !== null) {
+      const preferredLanguageError = await validatePreferredLanguage(idPreferredLanguage);
       if (preferredLanguageError) {
         return res.status(400).json({ error: preferredLanguageError });
       }
-      updateData.preferredLanguage = preferredLanguage;
+      updateData.idPreferredLanguage = idPreferredLanguage;
     }
 
     // 5. Pokud nejsou žádná data k aktualizaci

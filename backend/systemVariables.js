@@ -16,9 +16,5 @@ export const ARRIVAL_TIME_WINDOW_HOURS = 2;
 // Povolená doména e-mailu pro registraci
 export const VSE_EMAIL_DOMAIN = '@vse.cz';
 
-// Povolené hodnoty preferovaného jazyka v requestech
-// 1 = čeština, 2 = angličtina
-export const ALLOWED_PREFERRED_LANGUAGES = [1, 2];
-
 
 
