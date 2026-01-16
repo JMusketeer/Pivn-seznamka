@@ -24,7 +24,7 @@ const getPragueToday = () => {
  */
 const validatePreferredLanguage = async (idPreferredLanguage) => {
   if (idPreferredLanguage === undefined || idPreferredLanguage === null) {
-    return 'Preferovaný jazyk je vyžadován.';
+    return null; // Null je validní hodnota
   }
 
   if (typeof idPreferredLanguage !== 'number' || !Number.isInteger(idPreferredLanguage)) {
@@ -48,7 +48,32 @@ const validatePreferredLanguage = async (idPreferredLanguage) => {
  * Vyžaduje JWT token v Authorization headeru (middleware authenticateToken).
  * Middleware přidá req.user.email do requestu.
  * Uživatel může mít za den pouze jeden request a vytvořit ho pouze do stanoveného času.
- * 
+ *
+ * DŮLEŽITÉ - Volitelná pole:
+ * - numOfPeople: může být číslo 1-3 nebo null/undefined (nepovinné)
+ * - numOfBeers: může být číslo 1-3 nebo null/undefined (nepovinné)
+ * - idLocation: může být validní ID lokace nebo null/undefined (nepovinné)
+ * - idPreferredLanguage: může být validní ID jazyka nebo null/undefined (nepovinné)
+ * - sameGender: POVINNÉ pole, musí být boolean (true/false)
+ *
+ * Příklad body requestu:
+ * {
+ *   "sameGender": false,
+ *   "numOfPeople": 2,
+ *   "numOfBeers": 3,
+ *   "idLocation": 1,
+ *   "idPreferredLanguage": 1
+ * }
+ *
+ * Příklad s null hodnotami (žádné preference):
+ * {
+ *   "sameGender": false,
+ *   "numOfPeople": null,
+ *   "numOfBeers": null,
+ *   "idLocation": null,
+ *   "idPreferredLanguage": null
+ * }
+ *
  * @param {Object} req - Express request objekt
  * @param {Object} res - Express response objekt
  */
@@ -87,37 +112,27 @@ export const createRequest = async (req, res) => {
       });
     }
     // 1. Validace povinných polí
-    if (numOfPeople === undefined || numOfPeople === null) {
-      return res.status(400).json({ error: 'Počet lidí je vyžadován.' });
-    }
-
-    if (numOfBeers === undefined || numOfBeers === null) {
-      return res.status(400).json({ error: 'Počet piv je vyžadován.' });
-    }
-
-    if (idLocation === undefined || idLocation === null) {
-      return res.status(400).json({ error: 'Lokace je vyžadována.' });
-    }
-
     if (sameGender === undefined || sameGender === null) {
       return res.status(400).json({ error: 'Preference stejného pohlaví je vyžadována.' });
     }
 
-    if (idPreferredLanguage === undefined || idPreferredLanguage === null) {
-      return res.status(400).json({ error: 'Preferovaný jazyk je vyžadován.' });
-    }
-
     // 2. Validace typů a hodnot
-    if (typeof numOfPeople !== 'number' || !Number.isInteger(numOfPeople) || ![1, 2, 3].includes(numOfPeople)) {
-      return res.status(400).json({ error: 'Počet lidí musí být hodnota 1, 2 nebo 3.' });
+    if (numOfPeople !== undefined && numOfPeople !== null) {
+      if (typeof numOfPeople !== 'number' || !Number.isInteger(numOfPeople) || ![1, 2, 3].includes(numOfPeople)) {
+        return res.status(400).json({ error: 'Počet lidí musí být hodnota 1, 2 nebo 3.' });
+      }
     }
 
-    if (typeof numOfBeers !== 'number' || !Number.isInteger(numOfBeers) || ![1, 2, 3].includes(numOfBeers)) {
-      return res.status(400).json({ error: 'Počet piv musí být hodnota 1, 2 nebo 3.' });
+    if (numOfBeers !== undefined && numOfBeers !== null) {
+      if (typeof numOfBeers !== 'number' || !Number.isInteger(numOfBeers) || ![1, 2, 3].includes(numOfBeers)) {
+        return res.status(400).json({ error: 'Počet piv musí být hodnota 1, 2 nebo 3.' });
+      }
     }
 
-    if (typeof idLocation !== 'number') {
-      return res.status(400).json({ error: 'ID lokace musí být číslo.' });
+    if (idLocation !== undefined && idLocation !== null) {
+      if (typeof idLocation !== 'number') {
+        return res.status(400).json({ error: 'ID lokace musí být číslo.' });
+      }
     }
 
     if (typeof sameGender !== 'boolean') {
@@ -143,15 +158,17 @@ export const createRequest = async (req, res) => {
       }
     }
 
-    // 3. Ověření existence lokace
-    const locationExists = await prisma.location.findUnique({
-      where: { id: idLocation },
-    });
-
-    if (!locationExists) {
-      return res.status(400).json({ 
-        error: `Neplatná data. Lokace s ID ${idLocation} neexistuje.` 
+    // 3. Ověření existence lokace (pouze pokud je idLocation poskytnuta)
+    if (idLocation !== undefined && idLocation !== null) {
+      const locationExists = await prisma.location.findUnique({
+        where: { id: idLocation },
       });
+
+      if (!locationExists) {
+        return res.status(400).json({
+          error: `Neplatná data. Lokace s ID ${idLocation} neexistuje.`
+        });
+      }
     }
 
     // 4. Vytvoření requestu v databázi (ID se vygeneruje automaticky)
@@ -287,7 +304,17 @@ export const deleteRequest = async (req, res) => {
  * Vyžaduje JWT token v Authorization headeru (middleware authenticateToken).
  * Middleware přidá req.user.email do requestu.
  * Úprava je možná pouze do stanoveného času.
- * 
+ *
+ * DŮLEŽITÉ - Rozlišení mezi undefined a null:
+ * - Pokud pole není přítomné v body requestu (undefined): hodnota zůstane beze změny
+ * - Pokud pole je přítomné s hodnotou null: hodnota se nastaví na null (vynulluje)
+ * - Pokud pole je přítomné s validní hodnotou: hodnota se aktualizuje
+ *
+ * Příklad:
+ * Body: { "numOfPeople": 2 } → změní pouze numOfPeople, ostatní pole zůstanou
+ * Body: { "idLocation": null } → vynulluje idLocation
+ * Body: { "numOfPeople": 2, "idLocation": null } → změní numOfPeople a vynulluje idLocation
+ *
  * @param {Object} req - Express request objekt
  * @param {Object} res - Express response objekt
  */
@@ -324,41 +351,65 @@ export const updateRequest = async (req, res) => {
     }
 
     // 4. Validace vstupních dat
+    // Rozlišujeme mezi:
+    // - undefined (pole není v requestu) = ponechat stávající hodnotu
+    // - null (pole je v requestu s hodnotou null) = vynullovat
+    // - validní hodnota = aktualizovat
     const updateData = {};
 
-    if (numOfPeople !== undefined && numOfPeople !== null) {
-      if (typeof numOfPeople !== 'number' || !Number.isInteger(numOfPeople) || ![1, 2, 3].includes(numOfPeople)) {
-        return res.status(400).json({ error: 'Počet lidí musí být hodnota 1, 2 nebo 3.' });
+    // numOfPeople - může být číslo 1-3 nebo null
+    if (numOfPeople !== undefined) {
+      if (numOfPeople === null) {
+        updateData.numOfPeople = null;
+      } else {
+        if (typeof numOfPeople !== 'number' || !Number.isInteger(numOfPeople) || ![1, 2, 3].includes(numOfPeople)) {
+          return res.status(400).json({ error: 'Počet lidí musí být hodnota 1, 2, 3 nebo null.' });
+        }
+        updateData.numOfPeople = numOfPeople;
       }
-      updateData.numOfPeople = numOfPeople;
     }
 
-    if (numOfBeers !== undefined && numOfBeers !== null) {
-      if (typeof numOfBeers !== 'number' || !Number.isInteger(numOfBeers) || ![1, 2, 3].includes(numOfBeers)) {
-        return res.status(400).json({ error: 'Počet piv musí být hodnota 1, 2 nebo 3.' });
+    // numOfBeers - může být číslo 1-3 nebo null
+    if (numOfBeers !== undefined) {
+      if (numOfBeers === null) {
+        updateData.numOfBeers = null;
+      } else {
+        if (typeof numOfBeers !== 'number' || !Number.isInteger(numOfBeers) || ![1, 2, 3].includes(numOfBeers)) {
+          return res.status(400).json({ error: 'Počet piv musí být hodnota 1, 2, 3 nebo null.' });
+        }
+        updateData.numOfBeers = numOfBeers;
       }
-      updateData.numOfBeers = numOfBeers;
     }
 
-    if (idLocation !== undefined && idLocation !== null) {
-      if (typeof idLocation !== 'number') {
-        return res.status(400).json({ error: 'ID lokace musí být číslo.' });
-      }
+    // idLocation - může být číslo (validní ID lokace) nebo null
+    if (idLocation !== undefined) {
+      if (idLocation === null) {
+        updateData.idLocation = null;
+      } else {
+        if (typeof idLocation !== 'number') {
+          return res.status(400).json({ error: 'ID lokace musí být číslo nebo null.' });
+        }
 
-      // Ověření existence lokace
-      const locationExists = await prisma.location.findUnique({
-        where: { id: idLocation },
-      });
-
-      if (!locationExists) {
-        return res.status(400).json({ 
-          error: `Neplatná data. Lokace s ID ${idLocation} neexistuje.` 
+        // Ověření existence lokace
+        const locationExists = await prisma.location.findUnique({
+          where: { id: idLocation },
         });
+
+        if (!locationExists) {
+          return res.status(400).json({
+            error: `Neplatná data. Lokace s ID ${idLocation} neexistuje.`
+          });
+        }
+        updateData.idLocation = idLocation;
       }
-      updateData.idLocation = idLocation;
     }
 
-    if (sameGender !== undefined && sameGender !== null) {
+    // sameGender - může být pouze boolean (povinné pole, nelze vynullovat)
+    if (sameGender !== undefined) {
+      if (sameGender === null) {
+        return res.status(400).json({ error: 'Preference stejného pohlaví nemůže být null.' });
+      }
+
       if (typeof sameGender !== 'boolean') {
         return res.status(400).json({ error: 'Preference stejného pohlaví musí být boolean hodnota.' });
       }
@@ -371,20 +422,25 @@ export const updateRequest = async (req, res) => {
         });
 
         if (!user || !user.idGender || ![1, 2, 3].includes(user.idGender)) {
-          return res.status(400).json({ 
-            error: 'Preference stejného pohlaví je dostupná pouze pro uživatele, kteří uvedli své pohlaví.' 
+          return res.status(400).json({
+            error: 'Preference stejného pohlaví je dostupná pouze pro uživatele, kteří uvedli své pohlaví.'
           });
         }
       }
       updateData.sameGender = sameGender;
     }
 
-    if (idPreferredLanguage !== undefined && idPreferredLanguage !== null) {
-      const preferredLanguageError = await validatePreferredLanguage(idPreferredLanguage);
-      if (preferredLanguageError) {
-        return res.status(400).json({ error: preferredLanguageError });
+    // idPreferredLanguage - může být číslo (validní ID jazyka) nebo null
+    if (idPreferredLanguage !== undefined) {
+      if (idPreferredLanguage === null) {
+        updateData.idPreferredLanguage = null;
+      } else {
+        const preferredLanguageError = await validatePreferredLanguage(idPreferredLanguage);
+        if (preferredLanguageError) {
+          return res.status(400).json({ error: preferredLanguageError });
+        }
+        updateData.idPreferredLanguage = idPreferredLanguage;
       }
-      updateData.idPreferredLanguage = idPreferredLanguage;
     }
 
     // 5. Pokud nejsou žádná data k aktualizaci
