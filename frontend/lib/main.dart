@@ -9,6 +9,7 @@ import 'application/user/user_event.dart';
 import 'presentation/auth/screens/register_screen.dart';
 import 'presentation/user/screens/profile_screen.dart';
 import 'presentation/request/screens/request_flow_screen.dart';
+import 'presentation/main_navigation_screen.dart';
 import 'application/request/request_bloc.dart';
 import 'application/request/request_event.dart';
 import 'application/request/request_state.dart';
@@ -60,8 +61,8 @@ class AuthWrapper extends StatelessWidget {
               ),
             );
           } else {
-            // Znovu otevření aplikace - zobrazit HomeScreen
-            return const HomeScreen();
+            // Znovu otevření aplikace - zobrazit MainNavigationScreen s HomeScreen
+            return const MainNavigationScreen();
           }
         } else {
           return const RegisterScreen();
@@ -130,25 +131,6 @@ class _HomeScreenState extends State<HomeScreen> {
               appBar: AppBar(
                 title: const Text('Piwko App'),
                 actions: [
-                  IconButton(
-                    icon: const Icon(Icons.person),
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => BlocProvider.value(
-                            value: context.read<AuthBloc>(),
-                            child: BlocProvider(
-                              create: (context) => Injection.userBloc
-                                ..add(LoadCurrentUserRequested())
-                                ..add(LoadGendersRequested()),
-                              child: const ProfileScreen(),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
                   IconButton(
                     icon: const Icon(Icons.logout),
                     onPressed: () {

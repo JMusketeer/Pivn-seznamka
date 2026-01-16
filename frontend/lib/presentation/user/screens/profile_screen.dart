@@ -9,6 +9,7 @@ import '../../../../application/auth/auth_state.dart';
 import '../../../../data/models/user_models.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../main.dart';
+import '../../main_navigation_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   final bool isFirstLogin;
@@ -137,10 +138,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               IconButton(
                 icon: const Icon(Icons.home),
                 onPressed: () {
-                  // Navigovat na HomeScreen po dokončení aktualizace
+                  // Navigovat na MainNavigationScreen po dokončení aktualizace
                   Navigator.of(context).pushReplacement(
                     MaterialPageRoute(
-                      builder: (_) => const HomeScreen(),
+                      builder: (_) => const MainNavigationScreen(),
                     ),
                   );
                 },
@@ -368,23 +369,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       const SizedBox(height: 16),
                       
                       // Gender
-                      DropdownButtonFormField<int>(
-                        initialValue: _selectedGenderId,
-                        decoration: const InputDecoration(
-                          labelText: 'Pohlaví',
-                          prefixIcon: Icon(Icons.people),
-                          border: OutlineInputBorder(),
-                        ),
-                        items: _genders.map((gender) {
-                          return DropdownMenuItem<int>(
-                            value: gender.id,
-                            child: Text(gender.type ?? 'Neznámé'),
-                          );
-                        }).toList(),
-                        onChanged: _isEditing ? (value) {
-                          setState(() => _selectedGenderId = value);
-                        } : null,
-                      ),
+                      _genders.isEmpty
+                          ? TextFormField(
+                              initialValue: user.gender?.type ?? 'Načítání pohlaví...',
+                              decoration: const InputDecoration(
+                                labelText: 'Pohlaví',
+                                prefixIcon: Icon(Icons.people),
+                                border: OutlineInputBorder(),
+                              ),
+                              enabled: false,
+                            )
+                          : DropdownButtonFormField<int>(
+                              key: ValueKey('gender_${_genders.length}_${_selectedGenderId}'),
+                              value: _selectedGenderId,
+                              decoration: const InputDecoration(
+                                labelText: 'Pohlaví',
+                                prefixIcon: Icon(Icons.people),
+                                border: OutlineInputBorder(),
+                              ),
+                              items: _genders.map((gender) {
+                                return DropdownMenuItem<int>(
+                                  value: gender.id,
+                                  child: Text(gender.type ?? 'Neznámé'),
+                                );
+                              }).toList(),
+                              onChanged: _isEditing
+                                  ? (value) {
+                                      setState(() => _selectedGenderId = value);
+                                    }
+                                  : null,
+                            ),
                       const SizedBox(height: 32),
                       
                       // Save/Cancel buttons
