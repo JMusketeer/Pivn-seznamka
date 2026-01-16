@@ -32,7 +32,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   int? _selectedGenderId;
   bool _isEditing = false;
   bool _hasShownDialog = false;
-  List<Gender> _genders = [];
+  List<Gender> _genders = [Gender(id: 1, type: 'Muž'),Gender(id: 2, type: 'Žena'),Gender(id: 3, type: 'Jiné'),Gender(id: 4, type: 'Nechci sdělovat')]; // Hardcode solution for error viz kanban
   UserWithGender? _currentUser; // Uložit aktuálního uživatele lokálně
   
   @override
@@ -157,23 +157,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
         body: BlocConsumer<UserBloc, UserState>(
         listener: (context, state) {
           if (state is UserLoaded) {
-            _currentUser = state.user; // Uložit user data
-            _populateFields(state.user);
-            // Pokud je to první přihlášení, automaticky otevřít edit mode a zobrazit dialog
+            _currentUser = state.user;
+
+            // Only populate fields when NOT editing, otherwise you overwrite user input
+            if (!_isEditing) {
+              _populateFields(state.user);
+            }
+
             if (widget.isFirstLogin && !_isEditing && !_hasShownDialog) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted) {
-                  setState(() {
-                    _isEditing = true;
-                    _hasShownDialog = true;
-                  });
-                  // Zobrazit dialog s výzvou k aktualizaci
-                  _showUpdatePromptDialog(context, state.user);
-                }
+                if (!mounted) return;
+                setState(() {
+                  _isEditing = true;
+                  _hasShownDialog = true;
+                });
+                _showUpdatePromptDialog(context, state.user);
               });
-            } else if (!widget.isFirstLogin) {
-              setState(() => _isEditing = false);
             }
+
+
           } else if (state is UserUpdated) {
             _currentUser = state.user; // Uložit aktualizovaná user data
             ScaffoldMessenger.of(context).showSnackBar(
@@ -380,8 +382,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               enabled: false,
                             )
                           : DropdownButtonFormField<int>(
-                              key: ValueKey('gender_${_genders.length}_${_selectedGenderId}'),
-                              value: _selectedGenderId,
+                              key: ValueKey('gender_${_genders.length}_$_selectedGenderId'),
+                              initialValue: _selectedGenderId,
                               decoration: const InputDecoration(
                                 labelText: 'Pohlaví',
                                 prefixIcon: Icon(Icons.people),
