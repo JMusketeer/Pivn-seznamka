@@ -1,12 +1,16 @@
 import '../../data/datasources/api_client.dart';
 import '../../data/datasources/auth_remote_datasource.dart';
 import '../../data/datasources/user_remote_datasource.dart';
+import '../../data/datasources/request_remote_datasource.dart';
 import '../../data/repositories/auth_repository_impl.dart';
 import '../../data/repositories/user_repository_impl.dart';
+import '../../data/repositories/request_repository_impl.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../../domain/repositories/user_repository.dart';
+import '../../domain/repositories/request_repository.dart';
 import '../../application/auth/auth_bloc.dart';
 import '../../application/user/user_bloc.dart';
+import '../../application/request/request_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class Injection {
@@ -20,6 +24,10 @@ class Injection {
   
   static UserRemoteDataSource get userRemoteDataSource {
     return UserRemoteDataSourceImpl(dio: _apiClient.dio);
+  }
+  
+  static RequestRemoteDataSource get requestRemoteDataSource {
+    return RequestRemoteDataSourceImpl(dio: _apiClient.dio);
   }
   
   // Repositories
@@ -36,6 +44,12 @@ class Injection {
     );
   }
   
+  static RequestRepository get requestRepository {
+    return RequestRepositoryImpl(
+      remoteDataSource: requestRemoteDataSource,
+    );
+  }
+  
   // Blocs
   static AuthBloc get authBloc {
     return AuthBloc(authRepository: authRepository);
@@ -43,6 +57,10 @@ class Injection {
   
   static UserBloc get userBloc {
     return UserBloc(userRepository: userRepository);
+  }
+  
+  static RequestBloc get requestBloc {
+    return RequestBloc(requestRepository: requestRepository);
   }
 }
 

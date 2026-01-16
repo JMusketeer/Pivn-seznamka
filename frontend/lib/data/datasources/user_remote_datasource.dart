@@ -61,8 +61,13 @@ class UserRemoteDataSourceImpl implements UserRemoteDataSource {
   Future<List<Gender>> getGenders() async {
     try {
       final response = await dio.get(ApiConstants.userGenders);
-      final List<dynamic> data = response.data as List<dynamic>;
-      return data.map((json) => Gender.fromJson(json as Map<String, dynamic>)).toList();
+      // Safely handle response.data - it should be a List, but handle edge cases
+      dynamic data = response.data;
+      if (data is! List) {
+        throw ServerException('Očekávaný seznam genderů, ale obdržen jiný formát dat');
+      }
+      final List<dynamic> dataList = data as List<dynamic>;
+      return dataList.map((json) => Gender.fromJson(json as Map<String, dynamic>)).toList();
     } on DioException catch (e) {
       if (e.response != null) {
         final errorMessage = e.response?.data['error'] as String? ?? 

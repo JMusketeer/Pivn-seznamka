@@ -1,3 +1,5 @@
+import '../../core/utils/json_utils.dart';
+
 class RegisterRequest {
   final String email;
   
@@ -49,11 +51,11 @@ class User {
       verified: json['verified'] as bool?,
       name: json['name']?.toString(),
       surname: json['surname']?.toString(),
-      faculty: json['faculty'] as int?,
+      faculty: parseJsonIntNullable(json['faculty']),
       field: json['field']?.toString(),
-      semester: json['semester'] as int?,
+      semester: parseJsonIntNullable(json['semester']),
       favBeer: json['favBeer']?.toString(),
-      idGender: json['idGender'] as int?,
+      idGender: parseJsonIntNullable(json['idGender']),
     );
   }
   

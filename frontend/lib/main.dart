@@ -8,6 +8,7 @@ import 'application/auth/auth_state.dart';
 import 'application/user/user_event.dart';
 import 'presentation/auth/screens/register_screen.dart';
 import 'presentation/user/screens/profile_screen.dart';
+import 'presentation/request/screens/request_flow_screen.dart';
 
 void main() {
   runApp(const MyApp());
@@ -110,41 +111,38 @@ class HomeScreen extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(
-                  Icons.check_circle,
-                  size: 64,
-                  color: Colors.green,
-                ),
-                const SizedBox(height: 24),
-                const Text(
-                  'Přihlášení úspěšné!',
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                ),
-                if (user != null) ...[
-                  const SizedBox(height: 16),
-                  Text(
-                    'E-mail: ${user.email}',
-                    style: const TextStyle(fontSize: 16),
-                  ),
-                  const SizedBox(height: 24),
-                  ElevatedButton.icon(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => BlocProvider(
-                            create: (context) => Injection.userBloc
-                              ..add(LoadCurrentUserRequested())
-                              ..add(LoadGendersRequested()),
-                            child: const ProfileScreen(),
-                          ),
+                GestureDetector(
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const RequestFlowScreen(),
+                      ),
+                    );
+                  },
+                  child: Container(
+                    width: 200,
+                    height: 200,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Theme.of(context).colorScheme.primary,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Theme.of(context).colorScheme.primary.withOpacity(0.3),
+                          blurRadius: 20,
+                          spreadRadius: 5,
                         ),
-                      );
-                    },
-                    icon: const Icon(Icons.person),
-                    label: const Text('Zobrazit profil'),
+                      ],
+                    ),
+                    child: Center(
+                      child: Icon(
+                        Icons.add,
+                        size: 80,
+                        color: Theme.of(context).colorScheme.onPrimary,
+                      ),
+                    ),
                   ),
-                ],
+                ),
               ],
             ),
           ),
