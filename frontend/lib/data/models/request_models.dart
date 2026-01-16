@@ -161,3 +161,78 @@ class GetRequestResponse {
   }
 }
 
+class UpdateRequestRequest {
+  final int? numOfPeople;
+  final int? numOfBeers;
+  final int? idLocation;
+  final bool? sameGender;
+  final int? idPreferredLanguage;
+  
+  UpdateRequestRequest({
+    this.numOfPeople,
+    this.numOfBeers,
+    this.idLocation,
+    this.sameGender,
+    this.idPreferredLanguage,
+  });
+  
+  Map<String, dynamic> toJson() => {
+    if (numOfPeople != null) 'numOfPeople': numOfPeople,
+    if (numOfBeers != null) 'numOfBeers': numOfBeers,
+    if (idLocation != null) 'idLocation': idLocation,
+    if (sameGender != null) 'sameGender': sameGender,
+    if (idPreferredLanguage != null) 'idPreferredLanguage': idPreferredLanguage,
+  };
+}
+
+class UpdateRequestResponse {
+  final String message;
+  final Request request;
+  
+  UpdateRequestResponse({
+    required this.message,
+    required this.request,
+  });
+  
+  factory UpdateRequestResponse.fromJson(Map<String, dynamic> json) {
+    return UpdateRequestResponse(
+      message: json['message']?.toString() ?? '',
+      request: Request.fromJson(json['request'] as Map<String, dynamic>),
+    );
+  }
+}
+
+class DeleteRequestResponse {
+  final String message;
+  
+  DeleteRequestResponse({
+    required this.message,
+  });
+  
+  factory DeleteRequestResponse.fromJson(Map<String, dynamic> json) {
+    return DeleteRequestResponse(
+      message: json['message']?.toString() ?? '',
+    );
+  }
+}
+
+class DeadlineResponse {
+  final int hour;
+  final int minute;
+  final String time;
+  
+  DeadlineResponse({
+    required this.hour,
+    required this.minute,
+    required this.time,
+  });
+  
+  factory DeadlineResponse.fromJson(Map<String, dynamic> json) {
+    return DeadlineResponse(
+      hour: json['hour'] as int,
+      minute: json['minute'] as int,
+      time: json['time']?.toString() ?? '',
+    );
+  }
+}
+

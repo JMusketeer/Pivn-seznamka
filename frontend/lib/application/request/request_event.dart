@@ -23,3 +23,16 @@ class LoadLocationsRequested extends RequestEvent {}
 
 class LoadLanguagesRequested extends RequestEvent {}
 
+class UpdateRequestRequested extends RequestEvent {
+  final UpdateRequestRequest request;
+  
+  const UpdateRequestRequested(this.request);
+  
+  @override
+  List<Object?> get props => [request];
+}
+
+class DeleteRequestRequested extends RequestEvent {}
+
+class LoadDeadlineRequested extends RequestEvent {}
+

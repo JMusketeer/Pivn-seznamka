@@ -22,5 +22,6 @@ class ApiConstants {
   // Reference endpoints
   static const String referenceLocations = '/api/reference/locations';
   static const String referenceLanguages = '/api/reference/languages';
+  static const String referenceDeadline = '/api/reference/deadline';
 }
 

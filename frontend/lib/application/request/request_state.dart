@@ -48,6 +48,26 @@ class LanguagesLoaded extends RequestState {
   List<Object?> get props => [languages];
 }
 
+class RequestUpdated extends RequestState {
+  final Request request;
+  
+  const RequestUpdated(this.request);
+  
+  @override
+  List<Object?> get props => [request];
+}
+
+class RequestDeleted extends RequestState {}
+
+class DeadlineLoaded extends RequestState {
+  final DeadlineResponse deadline;
+  
+  const DeadlineLoaded(this.deadline);
+  
+  @override
+  List<Object?> get props => [deadline];
+}
+
 class RequestError extends RequestState {
   final String message;
   

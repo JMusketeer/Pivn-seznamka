@@ -9,6 +9,9 @@ class RequestBloc extends Bloc<RequestEvent, RequestState> {
   RequestBloc({required this.requestRepository}) : super(RequestInitial()) {
     on<LoadRequestRequested>(_onLoadRequestRequested);
     on<CreateRequestRequested>(_onCreateRequestRequested);
+    on<UpdateRequestRequested>(_onUpdateRequestRequested);
+    on<DeleteRequestRequested>(_onDeleteRequestRequested);
+    on<LoadDeadlineRequested>(_onLoadDeadlineRequested);
     on<LoadLocationsRequested>(_onLoadLocationsRequested);
     on<LoadLanguagesRequested>(_onLoadLanguagesRequested);
   }
@@ -63,6 +66,44 @@ class RequestBloc extends Bloc<RequestEvent, RequestState> {
     }
   }
   
+  Future<void> _onUpdateRequestRequested(
+    UpdateRequestRequested event,
+    Emitter<RequestState> emit,
+  ) async {
+    emit(RequestLoading());
+    try {
+      final request = await requestRepository.updateRequest(event.request);
+      emit(RequestUpdated(request));
+    } catch (e) {
+      emit(RequestError(_extractErrorMessage(e)));
+    }
+  }
+
+  Future<void> _onDeleteRequestRequested(
+    DeleteRequestRequested event,
+    Emitter<RequestState> emit,
+  ) async {
+    emit(RequestLoading());
+    try {
+      await requestRepository.deleteRequest();
+      emit(RequestDeleted());
+    } catch (e) {
+      emit(RequestError(_extractErrorMessage(e)));
+    }
+  }
+
+  Future<void> _onLoadDeadlineRequested(
+    LoadDeadlineRequested event,
+    Emitter<RequestState> emit,
+  ) async {
+    try {
+      final deadline = await requestRepository.getDeadline();
+      emit(DeadlineLoaded(deadline));
+    } catch (e) {
+      emit(RequestError(_extractErrorMessage(e)));
+    }
+  }
+
   String _extractErrorMessage(dynamic error) {
     final errorString = error.toString();
     return errorString

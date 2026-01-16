@@ -30,5 +30,21 @@ class RequestRepositoryImpl implements RequestRepository {
   Future<List<Language>> getLanguages() async {
     return await remoteDataSource.getLanguages();
   }
+
+  @override
+  Future<Request> updateRequest(UpdateRequestRequest request) async {
+    final response = await remoteDataSource.updateRequest(request);
+    return response.request;
+  }
+
+  @override
+  Future<void> deleteRequest() async {
+    await remoteDataSource.deleteRequest();
+  }
+
+  @override
+  Future<DeadlineResponse> getDeadline() async {
+    return await remoteDataSource.getDeadline();
+  }
 }
 

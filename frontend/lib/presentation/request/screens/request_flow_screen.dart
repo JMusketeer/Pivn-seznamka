@@ -7,7 +7,9 @@ import '../../../../data/models/request_models.dart';
 import '../../../../core/di/injection.dart';
 
 class RequestFlowScreen extends StatefulWidget {
-  const RequestFlowScreen({super.key});
+  final Request? existingRequest; // For editing existing request
+  
+  const RequestFlowScreen({super.key, this.existingRequest});
 
   @override
   State<RequestFlowScreen> createState() => _RequestFlowScreenState();
@@ -23,6 +25,21 @@ class _RequestFlowScreenState extends State<RequestFlowScreen> {
   bool _isCzechLanguage = true; // true = Czech (ID 1), false = World/English (ID 2)
   List<Location> _locations = [];
   bool _locationsLoaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // If editing, pre-fill form with existing request data
+    if (widget.existingRequest != null) {
+      final request = widget.existingRequest!;
+      _selectedBeerAmount = request.numOfBeers;
+      _selectedLocationId = request.idLocation;
+      _selectedLocationName = request.location?.name;
+      _selectedPeopleCount = request.numOfPeople;
+      _sameGender = request.sameGender ?? false;
+      _isCzechLanguage = request.idPreferredLanguage == 1;
+    }
+  }
 
 
   void _onBeerAmountSelected(int amount) {
@@ -72,15 +89,29 @@ class _RequestFlowScreenState extends State<RequestFlowScreen> {
       return;
     }
 
-    final request = CreateRequestRequest(
-      numOfBeers: _selectedBeerAmount!,
-      idLocation: _selectedLocationId!,
-      numOfPeople: _selectedPeopleCount!,
-      sameGender: _sameGender,
-      idPreferredLanguage: _isCzechLanguage ? 1 : 2, // 1 = Czech, 2 = English/World
-    );
+    final isEditing = widget.existingRequest != null;
 
-    context.read<RequestBloc>().add(CreateRequestRequested(request));
+    if (isEditing) {
+      // Update existing request
+      final updateRequest = UpdateRequestRequest(
+        numOfBeers: _selectedBeerAmount!,
+        idLocation: _selectedLocationId!,
+        numOfPeople: _selectedPeopleCount!,
+        sameGender: _sameGender,
+        idPreferredLanguage: _isCzechLanguage ? 1 : 2, // 1 = Czech, 2 = English/World
+      );
+      context.read<RequestBloc>().add(UpdateRequestRequested(updateRequest));
+    } else {
+      // Create new request
+      final request = CreateRequestRequest(
+        numOfBeers: _selectedBeerAmount!,
+        idLocation: _selectedLocationId!,
+        numOfPeople: _selectedPeopleCount!,
+        sameGender: _sameGender,
+        idPreferredLanguage: _isCzechLanguage ? 1 : 2, // 1 = Czech, 2 = English/World
+      );
+      context.read<RequestBloc>().add(CreateRequestRequested(request));
+    }
   }
 
   @override
@@ -107,6 +138,14 @@ class _RequestFlowScreenState extends State<RequestFlowScreen> {
               ),
             );
             Navigator.of(context).pop();
+          } else if (state is RequestUpdated) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Request byl úspěšně aktualizován!'),
+                backgroundColor: Colors.green,
+              ),
+            );
+            Navigator.of(context).pop();
           } else if (state is RequestError) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
@@ -118,7 +157,7 @@ class _RequestFlowScreenState extends State<RequestFlowScreen> {
         },
         child: Scaffold(
           appBar: AppBar(
-            title: const Text('Vytvořit Request'),
+            title: Text(widget.existingRequest != null ? 'Upravit Request' : 'Vytvořit Request'),
             leading: IconButton(
               icon: const Icon(Icons.arrow_back),
               onPressed: () {
