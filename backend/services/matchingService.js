@@ -1,0 +1,224 @@
+import { prisma } from '../lib/prisma.js';
+
+const MIN_GROUP_SIZE = 3;
+const MAX_GROUP_SIZE = 6;
+
+const getPragueToday = () => {
+  const now = new Date();
+  const formatter = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Europe/Prague',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  });
+  const parts = formatter.formatToParts(now);
+  const year = parts.find(p => p.type === 'year').value;
+  const month = parts.find(p => p.type === 'month').value;
+  const day = parts.find(p => p.type === 'day').value;
+  return new Date(`${year}-${month}-${day}T00:00:00.000Z`);
+};
+
+
+
+
+/**
+ * Spustí párování pro daný den.
+ * Logika je robustní vůči nedostatku uživatelů a chybějícím preferencím.
+ */
+export const runMatching = async () => {
+  console.log('Spouštím pokročilé párování skupin...');
+  
+  const today = getPragueToday();
+
+  // 1. Načteme všechny requesty pro dnešek, které ještě nemají skupinu
+  const requests = await prisma.request.findMany({
+    where: {
+      date: today,
+      idGroup: null,
+    },
+    include: {
+      user: {
+        include: { gender: true }
+      }
+    }
+  });
+
+  console.log(`Nalezeno ${requests.length} requestů k párování.`);
+
+  // 2. Rozdělení podle lokace (Hard constraint - přes to nejede vlak)
+  const locationBuckets = {};
+  for (const req of requests) {
+    const locId = req.idLocation;
+    if (!locationBuckets[locId]) locationBuckets[locId] = [];
+    locationBuckets[locId].push(req);
+  }
+
+  // 3. Zpracování každé lokace zvlášť
+  for (const locId in locationBuckets) {
+    await processLocationBucket(parseInt(locId), locationBuckets[locId]);
+  }
+
+  console.log('Párování dokončeno.');
+};
+
+/**
+ * Zpracuje jednu lokaci.
+ * Řeší priority: Striktní Gender > Jazyk > Počet piv.
+ */
+async function processLocationBucket(locId, requests) {
+  // Rozdělíme na "Strict Gender" (chtějí sameGender) a "Open"
+  const strictMales = [];
+  const strictFemales = [];
+  const flexiblePool = [];
+
+  for (const req of requests) {
+    const genderId = req.user.idGender;
+    const wantsSameGender = req.sameGender === true;
+
+    if (wantsSameGender && genderId === 1) {
+      if (req.user.idGender === 1) strictMales.push(req);
+    } else if (wantsSameGender && genderId === 2) {
+      strictFemales.push(req);
+    } else {
+      // Všichni ostatní:
+      // - sameGender = false
+      // - sameGender = null (nezadáno)
+      // - neznámé pohlaví
+      flexiblePool.push(req);
+    }
+  }
+
+  // Helper funkce: Najde a odebere vhodného uživatele z flexible poolu
+  // Používá se pro doplnění striktních skupin, když je málo lidí.
+  const stealFlexibleUser = (targetGenderId, preferredLanguageId) => {
+    // 1. Priorita: Stejné pohlaví A stejný jazyk
+    let index = flexiblePool.findIndex(r => 
+      r.user.idGender === targetGenderId && 
+      (r.idPreferredLanguage === preferredLanguageId || r.idPreferredLanguage === null)
+    );
+
+    // 2. Fallback: Stejné pohlaví, JAKÝKOLIV jazyk (když je nouze)
+    if (index === -1) {
+      index = flexiblePool.findIndex(r => r.user.idGender === targetGenderId);
+    }
+
+    if (index !== -1) {
+      return flexiblePool.splice(index, 1)[0];
+    }
+    return null; // Nikdo vhodný nebyl nalezen
+  };
+
+  // 1. Zpracování Striktních Mužů
+  await processStrictPool(strictMales, 1, locId, stealFlexibleUser);
+
+  // 2. Zpracování Striktních Žen
+  await processStrictPool(strictFemales, 2, locId, stealFlexibleUser);
+
+  // 3. Zpracování Zbytku (Flexible)
+  // Zde už neřešíme gender, mícháme vše dohromady.
+  // Seřadíme primárně podle jazyka, sekundárně podle počtu piv.
+  // Tím zajistíme, že jazykové skupiny budou u sebe, ale pokud to nevyjde, smíchají se.
+  flexiblePool.sort((a, b) => {
+    const langA = a.idPreferredLanguage || 0; // Null jazyk bereme jako 0 (univerzální/nezadáno)
+    const langB = b.idPreferredLanguage || 0;
+    
+    if (langA !== langB) return langA - langB;
+    
+    // Pokud je jazyk stejný, seřadíme podle žíznivosti (pivaři k sobě)
+    return (b.numOfBeers || 0) - (a.numOfBeers || 0);
+  });
+
+  // Vytváření skupin z flexible poolu
+  let currentGroup = [];
+  while (flexiblePool.length > 0) {
+    currentGroup.push(flexiblePool.shift());
+
+    if (currentGroup.length >= MAX_GROUP_SIZE) {
+      await saveGroup(currentGroup, locId);
+      currentGroup = [];
+    }
+  }
+
+  // Zpracování posledního zbytku
+  if (currentGroup.length > 0) {
+    // I když je skupina malá (např. 1-2 lidi), vytvoříme ji.
+    // V reálném světě je lepší jít na pivo ve dvou než vůbec.
+    await saveGroup(currentGroup, locId);
+  }
+}
+
+/**
+ * Zpracuje pool uživatelů se striktním požadavkem na pohlaví.
+ */
+async function processStrictPool(strictPool, genderId, locId, stealFunc) {
+  // Seřadíme podle jazyka, abychom primárně párovali stejné jazyky
+  strictPool.sort((a, b) => (a.idPreferredLanguage || 0) - (b.idPreferredLanguage || 0));
+
+  let currentGroup = [];
+
+  while (strictPool.length > 0) {
+    // Zakladatel skupiny
+    const leader = strictPool.shift();
+    currentGroup.push(leader);
+    const targetLang = leader.idPreferredLanguage;
+
+    // Doplňujeme skupinu do MAX kapacity
+    while (currentGroup.length < MAX_GROUP_SIZE) {
+      // A. Hledáme dalšího striktního uživatele
+      // Zkusíme najít někoho se stejným jazykem
+      let nextIdx = strictPool.findIndex(r => r.idPreferredLanguage === targetLang);
+      
+      // Pokud nemáme stejný jazyk, ale skupina je stále pod MINimem, vezmeme i jiný jazyk (lepší než nic)
+      if (nextIdx === -1 && currentGroup.length < MIN_GROUP_SIZE && strictPool.length > 0) {
+        nextIdx = 0; 
+      }
+
+      if (nextIdx !== -1) {
+        // Našli jsme striktního parťáka
+        currentGroup.push(strictPool.splice(nextIdx, 1)[0]);
+      } else {
+        // B. Došli striktní lidi. Musíme krást z flexible poolu?
+        // Krademe pouze pokud nemáme naplněno MINimum.
+        if (currentGroup.length < MIN_GROUP_SIZE) {
+          const stolenUser = stealFunc(genderId, targetLang);
+          if (stolenUser) {
+            currentGroup.push(stolenUser);
+          } else {
+            // Nemáme koho ukrást. Skupina zůstane malá.
+            break;
+          }
+        } else {
+          // Máme alespoň MINimum, takže můžeme uzavřít a nechat flexible lidi pro ostatní.
+          break;
+        }
+      }
+    }
+
+    await saveGroup(currentGroup, locId);
+    currentGroup = [];
+  }
+}
+
+/**
+ * Uloží skupinu do DB a aktualizuje requesty.
+ */
+async function saveGroup(groupRequests, idLocation) {
+  if (groupRequests.length === 0) return;
+
+  // Vytvoříme skupinu
+  const group = await prisma.group.create({
+    data: {
+      idLocation: idLocation,
+      lock: false, // Skupina je otevřená pro hlasování
+    }
+  });
+
+  // Aktualizujeme requesty s ID nové skupiny
+  const requestIds = groupRequests.map(r => r.id);
+  await prisma.request.updateMany({
+    where: { id: { in: requestIds } },
+    data: { idGroup: group.id }
+  });
+
+  console.log(`Vytvořena skupina ID ${group.id} s ${groupRequests.length} requesty (Lokace: ${idLocation}).`);
+}

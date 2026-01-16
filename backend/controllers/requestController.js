@@ -1,6 +1,22 @@
 import { prisma } from '../lib/prisma.js';
 import { REQUEST_DEADLINE_HOUR, REQUEST_DEADLINE_MINUTE, ARRIVAL_TIME_WINDOW_HOURS, PUB_VOTING_DEADLINE_HOUR, PUB_VOTING_DEADLINE_MINUTE } from '../systemVariables.js';
 
+const getPragueToday = () => {
+  const now = new Date();
+  const formatter = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Europe/Prague',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  });
+  const parts = formatter.formatToParts(now);
+  const year = parts.find(p => p.type === 'year').value;
+  const month = parts.find(p => p.type === 'month').value;
+  const day = parts.find(p => p.type === 'day').value;
+  return new Date(`${year}-${month}-${day}T00:00:00.000Z`);
+};
+
+
 /**
  * Validuje preferovaný jazyk - kontroluje, zda jazyk existuje v databázi.
  * @param {number} idPreferredLanguage - ID preferovaného jazyka
@@ -40,11 +56,11 @@ export const createRequest = async (req, res) => {
   const { numOfPeople, numOfBeers, idLocation, sameGender, idPreferredLanguage } = req.body;
   const userEmail = req.user.email; // Email z middleware
 
+
+
   try {
     // 0. Nastavení aktuálního data (jen datum, bez času)
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
+    const today = getPragueToday();
     // 1. Kontrola, zda uživatel už nemá request na dnešní den
     const existingRequest = await prisma.request.findFirst({
       where: {
@@ -180,8 +196,7 @@ export const getRequest = async (req, res) => {
 
   try {
     // 1. Nastavení aktuálního data (jen datum, bez času)
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = getPragueToday();
 
     // 2. Najdeme request uživatele pro dnešní den
     const request = await prisma.request.findFirst({
@@ -237,8 +252,7 @@ export const deleteRequest = async (req, res) => {
     }
 
     // 2. Nastavení aktuálního data (jen datum, bez času)
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = getPragueToday();
 
     // 3. Najdeme request uživatele pro dnešní den
     const request = await prisma.request.findFirst({
@@ -295,8 +309,7 @@ export const updateRequest = async (req, res) => {
     }
 
     // 2. Nastavení aktuálního data (jen datum, bez času)
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = getPragueToday();
 
     // 3. Najdeme request uživatele pro dnešní den
     const existingRequest = await prisma.request.findFirst({
@@ -414,8 +427,7 @@ export const setArrivalTime = async (req, res) => {
 
   try {
     // 1. Nastavení aktuálního data (jen datum, bez času)
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = getPragueToday();
 
     // 2. Najdeme request uživatele pro dnešní den
     const existingRequest = await prisma.request.findFirst({
@@ -509,8 +521,7 @@ export const getArrivalTime = async (req, res) => {
 
   try {
     // 1. Nastavení aktuálního data (jen datum, bez času)
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = getPragueToday();
 
     // 2. Najdeme request uživatele pro dnešní den
     const request = await prisma.request.findFirst({
@@ -553,4 +564,3 @@ export const getArrivalTime = async (req, res) => {
     res.status(500).json({ error: 'Při zpracování požadavku nastala interní chyba serveru.' });
   }
 };
-
