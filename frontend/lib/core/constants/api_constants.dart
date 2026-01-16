@@ -12,5 +12,16 @@ class ApiConstants {
   static const String userMe = '/api/user/me';
   static const String userProfile = '/api/user/profile';
   static const String userGenders = '/api/user/genders';
+  
+  // Request endpoints
+  static const String requestGet = '/api/request/get';
+  static const String requestCreate = '/api/request/create';
+  static const String requestUpdate = '/api/request/update';
+  static const String requestDelete = '/api/request/delete';
+  
+  // Reference endpoints
+  static const String referenceLocations = '/api/reference/locations';
+  static const String referenceLanguages = '/api/reference/languages';
+  static const String referenceDeadline = '/api/reference/deadline';
 }
 

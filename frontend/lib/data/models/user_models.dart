@@ -1,3 +1,5 @@
+import '../../core/utils/json_utils.dart';
+
 class Gender {
   final int id;
   final String? type;
@@ -9,7 +11,7 @@ class Gender {
   
   factory Gender.fromJson(Map<String, dynamic> json) {
     return Gender(
-      id: json['id'] as int,
+      id: parseJsonInt(json['id']),
       type: json['type']?.toString(),
     );
   }
@@ -51,11 +53,11 @@ class UserWithGender {
       verified: json['verified'] as bool?,
       name: json['name']?.toString(),
       surname: json['surname']?.toString(),
-      faculty: json['faculty'] as int?,
+      faculty: parseJsonIntNullable(json['faculty']),
       field: json['field']?.toString(),
-      semester: json['semester'] as int?,
+      semester: parseJsonIntNullable(json['semester']),
       favBeer: json['favBeer']?.toString(),
-      idGender: json['idGender'] as int?,
+      idGender: parseJsonIntNullable(json['idGender']),
       gender: json['gender'] != null
         ? Gender.fromJson(json['gender'] as Map<String, dynamic>)
         : null,

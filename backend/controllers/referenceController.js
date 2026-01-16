@@ -69,6 +69,14 @@ export const getLanguages = async (req, res) => {
     res.status(200).json(languages);
   } catch (error) {
     console.error('Chyba při získávání jazyků:', error);
+    
+    // Kontrola, zda je problém s Prisma clientem
+    if (error.message && error.message.includes('Cannot read properties of undefined')) {
+      return res.status(500).json({ 
+        error: 'Prisma client není správně vygenerován. Spusťte v backend složce: npm run prisma:generate' 
+      });
+    }
+    
     res.status(500).json({ error: 'Při zpracování požadavku nastala interní chyba serveru.' });
   }
 };
