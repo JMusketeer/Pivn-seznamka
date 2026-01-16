@@ -84,7 +84,7 @@ export const verify = async (req, res) => {
     });
 
     // 3. Ověříme platnost kódu
-    // Z bezpečnostních důvodů vracíme obecnou chybu, ale interně si můžeme logovat konkrétní důvod.
+    // Z bezpečnostních důvodů vracíme obecnou chybu.
     if (!loginCode || loginCode.used) {
       console.warn(`Pokus o ověření s neexistujícím nebo již použitým kódem pro e-mail: ${lowerCaseEmail}`);
       return res.status(400).json({ error: 'Neplatný ověřovací kód.' });
