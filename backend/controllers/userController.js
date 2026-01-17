@@ -47,20 +47,33 @@ export const updateProfile = async (req, res) => {
   const userEmail = req.user.email; // Email z middleware
 
   try {
-    // 1. Validace idGender - pokud je poskytnut, ověříme, že existuje v databázi
-    if (idGender !== undefined && idGender !== null) {
+    // 1. Validace že name, surname a idGender nesmí být null
+    if (name === null) {
+      return res.status(400).json({ error: 'Jméno nemůže být null.' });
+    }
+
+    if (surname === null) {
+      return res.status(400).json({ error: 'Příjmení nemůže být null.' });
+    }
+
+    if (idGender === null) {
+      return res.status(400).json({ error: 'Gender nemůže být null.' });
+    }
+
+    // 2. Validace idGender - pokud je poskytnut, ověříme, že existuje v databázi
+    if (idGender !== undefined) {
       const genderExists = await prisma.gender.findUnique({
         where: { id: idGender },
       });
 
       if (!genderExists) {
-        return res.status(400).json({ 
-          error: `Neplatná data. Gender s ID ${idGender} neexistuje.` 
+        return res.status(400).json({
+          error: `Neplatná data. Gender s ID ${idGender} neexistuje.`
         });
       }
     }
 
-    // 2. Validace délky stringů
+    // 3. Validace délky stringů
     if (name && name.length > 100) {
       return res.status(400).json({ error: 'Jméno může mít maximálně 100 znaků.' });
     }
@@ -69,7 +82,7 @@ export const updateProfile = async (req, res) => {
       return res.status(400).json({ error: 'Příjmení může mít maximálně 100 znaků.' });
     }
 
-    // 3. Příprava dat pro aktualizaci (přidáme jen poskytnutá pole)
+    // 4. Příprava dat pro aktualizaci (přidáme jen poskytnutá pole)
     const updateData = {};
     if (name !== undefined) updateData.name = name;
     if (surname !== undefined) updateData.surname = surname;
@@ -79,7 +92,7 @@ export const updateProfile = async (req, res) => {
     if (favBeer !== undefined) updateData.favBeer = favBeer;
     if (idGender !== undefined) updateData.idGender = idGender;
 
-    // 4. Aktualizace uživatele v databázi
+    // 5. Aktualizace uživatele v databázi
     const updatedUser = await prisma.user.update({
       where: { email: userEmail },
       data: updateData,
@@ -88,7 +101,7 @@ export const updateProfile = async (req, res) => {
       },
     });
 
-    // 5. Vrátíme aktualizovaného uživatele
+    // 6. Vrátíme aktualizovaného uživatele
     res.status(200).json({
       message: 'Profil byl úspěšně aktualizován.',
       user: updatedUser,
