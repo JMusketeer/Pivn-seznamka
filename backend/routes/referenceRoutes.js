@@ -1,5 +1,5 @@
 import express from 'express';
-import { getGenders, getLocations, getLanguages, getDeadline } from '../controllers/referenceController.js';
+import { getGenders, getLocations, getLanguages, getDeadline, getPubVotingDeadline } from '../controllers/referenceController.js';
 
 const router = express.Router();
 
@@ -14,6 +14,9 @@ router.get('/languages', getLanguages);
 
 // GET /api/reference/deadline - Získání časového limitu pro requesty (veřejný endpoint)
 router.get('/deadline', getDeadline);
+
+// GET /api/reference/pub-voting-deadline - Získání časového limitu pro hlasování o hospodě (veřejný endpoint)
+router.get('/pub-voting-deadline', getPubVotingDeadline);
 
 export default router;
 

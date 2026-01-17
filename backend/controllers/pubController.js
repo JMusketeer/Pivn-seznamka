@@ -1,4 +1,5 @@
 import { prisma } from '../lib/prisma.js';
+import { PUB_VOTING_DEADLINE_HOUR, PUB_VOTING_DEADLINE_MINUTE } from '../systemVariables.js';
 
 /** @author Zuzana Tomková <3 (s velikou pomocí) */
 
@@ -41,8 +42,19 @@ export const addPub = async (req, res) => {
       return res.status(400).json({ error: 'Název hospody nesmí být prázdný.' });
     }
 
-    // 3. Získání aktuálního data
+    // 3. Kontrola času - zda je před stanoveným časem pro přidávání hospod
+    const now = new Date();
     const today = getPragueToday();
+    const deadline = new Date(today);
+    deadline.setHours(PUB_VOTING_DEADLINE_HOUR, PUB_VOTING_DEADLINE_MINUTE, 0, 0);
+
+    if (now >= deadline) {
+      const deadlineTime = `${PUB_VOTING_DEADLINE_HOUR}:${PUB_VOTING_DEADLINE_MINUTE.toString().padStart(2, '0')}`;
+      return res.status(400).json({ 
+        error: `Hospodu lze přidat pouze do ${deadlineTime}.` 
+      });
+    }
+
 
     // 4. Najdeme request uživatele pro dnešek a získáme ID skupiny
     const userRequest = await prisma.request.findFirst({
@@ -157,6 +169,102 @@ export const getPubs = async (req, res) => {
     });
   } catch (error) {
     console.error('Chyba při získávání hospod:', error);
+    res.status(500).json({ error: 'Při zpracování požadavku nastala interní chyba serveru.' });
+  }
+};
+
+/**
+ * Přidá hlas pro hospodu v aktuální skupině uživatele.
+ * Vyžaduje JWT token v Authorization headeru (middleware authenticateToken).
+ * Middleware přidá req.user.email do requestu.
+ * Hlasování je možné pouze do stanoveného času.
+ * 
+ * @param {Object} req - Express request objekt
+ * @param {Object} res - Express response objekt
+ */
+export const votePub = async (req, res) => {
+  const { idPub } = req.body;
+  const userEmail = req.user.email; // Email z middleware
+
+  try {
+    // 1. Validace povinných polí
+    if (idPub === undefined || idPub === null) {
+      return res.status(400).json({ error: 'ID hospody je vyžadováno.' });
+    }
+
+    // 2. Validace typu
+    if (typeof idPub !== 'number' || !Number.isInteger(idPub)) {
+      return res.status(400).json({ error: 'ID hospody musí být číslo.' });
+    }
+
+    // 3. Kontrola času - zda je před stanoveným časem pro hlasování
+    const now = new Date();
+    const today = getPragueToday();
+    const deadline = new Date(today);
+    deadline.setHours(PUB_VOTING_DEADLINE_HOUR, PUB_VOTING_DEADLINE_MINUTE, 0, 0);
+
+    if (now >= deadline) {
+      const deadlineTime = `${PUB_VOTING_DEADLINE_HOUR}:${PUB_VOTING_DEADLINE_MINUTE.toString().padStart(2, '0')}`;
+      return res.status(400).json({ 
+        error: `Hlasování je možné pouze do ${deadlineTime}.` 
+      });
+    }
+
+    // 4. Najdeme request uživatele pro dnešek a získáme ID skupiny
+    const userRequest = await prisma.request.findFirst({
+      where: {
+        emailUser: userEmail,
+        date: today,
+      },
+    });
+
+    if (!userRequest || !userRequest.idGroup) {
+      return res.status(404).json({ 
+        error: 'Pro dnešní den nejste v žádné skupině.' 
+      });
+    }
+
+    const idGroup = userRequest.idGroup;
+
+    // 5. Ověření existence hospody a že patří do skupiny uživatele
+    const pub = await prisma.pub.findUnique({
+      where: { id: idPub },
+      include: {
+        group: true,
+      },
+    });
+
+    if (!pub) {
+      return res.status(404).json({ 
+        error: `Hospoda s ID ${idPub} neexistuje.` 
+      });
+    }
+
+    if (pub.idGroup !== idGroup) {
+      return res.status(400).json({ 
+        error: 'Tato hospoda nepatří do vaší skupiny.' 
+      });
+    }
+
+    // 6. Inkrementace hlasů (pokud votes je null, nastavíme na 1)
+    const currentVotes = pub.votes || 0;
+    const updatedPub = await prisma.pub.update({
+      where: { id: idPub },
+      data: {
+        votes: currentVotes + 1,
+      },
+      include: {
+        group: true,
+      },
+    });
+
+    // 7. Vrátíme aktualizovaný pub
+    res.status(200).json({
+      message: 'Hlas byl úspěšně přidán.',
+      pub: updatedPub,
+    });
+  } catch (error) {
+    console.error('Chyba při hlasování:', error);
     res.status(500).json({ error: 'Při zpracování požadavku nastala interní chyba serveru.' });
   }
 };
