@@ -8,7 +8,7 @@ class AppConfig {
   // Pro localhost použijte: 'http://localhost:3000'
   // Pro emulátor Android použijte: 'http://10.0.2.2:3000'
   
-  static const String baseUrl = 'http://192.168.50.101:3000'; // <-- ZMĚŇTE TUTO IP ADRESU
+  static const String baseUrl = 'http://10.4.0.197:3000'; // <-- ZMĚŇTE TUTO IP ADRESU
   
   // Automatická detekce prostředí (volitelné)
   // static const String baseUrl = _getBaseUrl();

@@ -4,26 +4,27 @@ import 'package:flutter/material.dart';
 class AppTheme {
   // Define custom light theme colors
   static final FlexSchemeColor _lightScheme = FlexSchemeColor.from(
-    primary: const Color(0xFFD97706), // Amber/beer color
-    primaryContainer: const Color(0xFFFFE4B5), // Light amber
-    secondary: const Color(0xFF92400E), // Dark amber
-    secondaryContainer: const Color(0xFFFFF4E6), // Very light amber
-    tertiary: const Color(0xFFF59E0B), // Bright amber
-    tertiaryContainer: const Color(0xFFFEF3C7), // Pale amber
-    appBarColor: const Color(0xFFD97706), // AppBar color
-    error: const Color(0xFFDC2626), // Red for errors
+    primary: const Color(0xFFFBB117), // Primary Color
+    primaryContainer: const Color(0xFFF6F6E3), // White Background
+    secondary: const Color(0xFFF0640D), // Secondary Color
+    secondaryContainer: const Color(0x4DF6F6E3), // White Background 30%
+    tertiary: const Color(0xFF2B1D1A), // Tertiary Color
+    tertiaryContainer: const Color(0xFFFEF3C7), // Not Needed?
+    appBarColor: const Color(0xFFFBB117), // Not Needed?
+    error: const Color(0xFFB40000), // Red for errors
+
   );
 
   // Define custom dark theme colors
   static final FlexSchemeColor _darkScheme = FlexSchemeColor.from(
-    primary: const Color(0xFFF59E0B), // Bright amber for dark mode
-    primaryContainer: const Color(0xFF92400E), // Dark amber container
-    secondary: const Color(0xFFFFE4B5), // Light amber
-    secondaryContainer: const Color(0xFF78350F), // Darker amber
-    tertiary: const Color(0xFFFCD34D), // Light yellow-amber
-    tertiaryContainer: const Color(0xFF92400E), // Dark amber container
-    appBarColor: const Color(0xFF78350F), // Darker AppBar for dark mode
-    error: const Color(0xFFEF4444), // Lighter red for dark mode
+    primary: const Color(0xFF2B1D1A), // Primary Color
+    primaryContainer: const Color(0xFFD4C5B0), // White Background
+    secondary: const Color(0xFF55301D), // Secondary Color
+    secondaryContainer: const Color(0xFFF6F6E3), // White Background 30%
+    tertiary: const Color(0xFFFFFFFF), // Tertiary Color
+    tertiaryContainer: const Color(0xFF92400E), // Not Needed?
+    appBarColor: const Color(0xFF78350F), // Not Needed?
+    error: const Color(0xFFB40000), // Red for errors
   );
 
   // Generate light theme
