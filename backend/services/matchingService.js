@@ -4,6 +4,42 @@ import { getPragueToday } from '../utils/dateUtils.js';
 const MIN_GROUP_SIZE = 3;
 const MAX_GROUP_SIZE = 6;
 
+/**
+ * Určí cílovou velikost skupiny na základě preference uživatele.
+ * 1 -> 3 lidi (malá skupina)
+ * 2 -> 4 lidi (střední skupina)
+ * 3 -> 6 lidí (velká skupina)
+ * null -> MAX_GROUP_SIZE (je mi to jedno, zaplňte to)
+ */
+const getTargetSize = (req) => {
+  const pref = req.numOfPeople;
+  if (pref === 1) return 3;
+  if (pref === 2) return 4;
+  if (pref === 3) return 6;
+  return MAX_GROUP_SIZE;
+};
+
+/**
+ * Porovnávací funkce pro řazení requestů podle priorit:
+ * 1. Jazyk
+ * 2. Velikost skupiny (numOfPeople)
+ * 3. Počet piv (numOfBeers)
+ */
+const compareRequests = (a, b) => {
+  // 1. Jazyk
+  const langA = a.idPreferredLanguage || 0;
+  const langB = b.idPreferredLanguage || 0;
+  if (langA !== langB) return langA - langB;
+
+  // 2. Velikost skupiny (numOfPeople) - řadíme podobné k sobě (null/0 na začátek)
+  const sizeA = a.numOfPeople || 0;
+  const sizeB = b.numOfPeople || 0;
+  if (sizeA !== sizeB) return sizeA - sizeB;
+
+  // 3. Počet piv (numOfBeers) - sestupně (pivaři k sobě)
+  return (b.numOfBeers || 0) - (a.numOfBeers || 0);
+};
+
 
 
 
@@ -62,7 +98,7 @@ async function processLocationBucket(locId, requests) {
     const wantsSameGender = req.sameGender === true;
 
     if (wantsSameGender && genderId === 1) {
-      if (req.user.idGender === 1) strictMales.push(req);
+      strictMales.push(req);
     } else if (wantsSameGender && genderId === 2) {
       strictFemales.push(req);
     } else {
@@ -104,22 +140,18 @@ async function processLocationBucket(locId, requests) {
   // Zde už neřešíme gender, mícháme vše dohromady.
   // Seřadíme primárně podle jazyka, sekundárně podle počtu piv.
   // Tím zajistíme, že jazykové skupiny budou u sebe, ale pokud to nevyjde, smíchají se.
-  flexiblePool.sort((a, b) => {
-    const langA = a.idPreferredLanguage || 0; // Null jazyk bereme jako 0 (univerzální/nezadáno)
-    const langB = b.idPreferredLanguage || 0;
-    
-    if (langA !== langB) return langA - langB;
-    
-    // Pokud je jazyk stejný, seřadíme podle žíznivosti (pivaři k sobě)
-    return (b.numOfBeers || 0) - (a.numOfBeers || 0);
-  });
+  flexiblePool.sort(compareRequests);
 
   // Vytváření skupin z flexible poolu
   let currentGroup = [];
   while (flexiblePool.length > 0) {
     currentGroup.push(flexiblePool.shift());
 
-    if (currentGroup.length >= MAX_GROUP_SIZE) {
+    // Určíme cílovou velikost podle "lídra" (prvního ve skupině)
+    const leader = currentGroup[0];
+    const targetSize = getTargetSize(leader);
+
+    if (currentGroup.length >= targetSize) {
       await saveGroup(currentGroup, locId);
       currentGroup = [];
     }
@@ -138,7 +170,7 @@ async function processLocationBucket(locId, requests) {
  */
 async function processStrictPool(strictPool, genderId, locId, stealFunc) {
   // Seřadíme podle jazyka, abychom primárně párovali stejné jazyky
-  strictPool.sort((a, b) => (a.idPreferredLanguage || 0) - (b.idPreferredLanguage || 0));
+  strictPool.sort(compareRequests);
 
   let currentGroup = [];
 
@@ -147,9 +179,10 @@ async function processStrictPool(strictPool, genderId, locId, stealFunc) {
     const leader = strictPool.shift();
     currentGroup.push(leader);
     const targetLang = leader.idPreferredLanguage;
+    const targetSize = getTargetSize(leader);
 
     // Doplňujeme skupinu do MAX kapacity
-    while (currentGroup.length < MAX_GROUP_SIZE) {
+    while (currentGroup.length < targetSize) {
       // A. Hledáme dalšího striktního uživatele
       // Zkusíme najít někoho se stejným jazykem
       let nextIdx = strictPool.findIndex(r => r.idPreferredLanguage === targetLang);

@@ -1,17 +1,19 @@
+import { jest, describe, it, expect, beforeEach, beforeAll } from '@jest/globals';
 import request from 'supertest';
 import express from 'express';
-import { getCurrentUser } from '../controllers/userController.js';
-import { prisma } from '../lib/prisma.js';
 import jwt from 'jsonwebtoken';
 
 // Mock Prisma
-jest.mock('../lib/prisma.js', () => ({
+jest.unstable_mockModule('../lib/prisma.js', () => ({
   prisma: {
     user: {
       findUnique: jest.fn(),
     },
   },
 }));
+
+const { getCurrentUser } = await import('../controllers/userController.js');
+const { prisma } = await import('../lib/prisma.js');
 
 // Vytvoříme testovací Express aplikaci
 const app = express();
