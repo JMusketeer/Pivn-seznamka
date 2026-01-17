@@ -144,6 +144,8 @@ async function processLocationBucket(locId, requests) {
 
   // Vytváření skupin z flexible poolu
   let currentGroup = [];
+  let lastGroupId = null; // ID poslední vytvořené skupiny v této iteraci
+
   while (flexiblePool.length > 0) {
     currentGroup.push(flexiblePool.shift());
 
@@ -152,16 +154,21 @@ async function processLocationBucket(locId, requests) {
     const targetSize = getTargetSize(leader);
 
     if (currentGroup.length >= targetSize) {
-      await saveGroup(currentGroup, locId);
+      lastGroupId = await saveGroup(currentGroup, locId);
       currentGroup = [];
     }
   }
 
   // Zpracování posledního zbytku
   if (currentGroup.length > 0) {
-    // I když je skupina malá (např. 1-2 lidi), vytvoříme ji.
-    // V reálném světě je lepší jít na pivo ve dvou než vůbec.
-    await saveGroup(currentGroup, locId);
+    // Pokud je zbytek malý (1-2 lidi) a máme předchozí skupinu, přidáme je k ní
+    // I když tím mírně překročíme targetSize, je to lepší než nechat lidi samotné.
+    if (currentGroup.length < MIN_GROUP_SIZE && lastGroupId) {
+      await addRequestsToGroup(currentGroup, lastGroupId);
+    } else {
+      // Jinak vytvoříme novou (malou) skupinu
+      await saveGroup(currentGroup, locId);
+    }
   }
 }
 
@@ -240,4 +247,17 @@ async function saveGroup(groupRequests, idLocation) {
   });
 
   console.log(`Vytvořena skupina ID ${group.id} s ${groupRequests.length} requesty (Lokace: ${idLocation}).`);
+  return group.id;
+}
+
+/**
+ * Přidá requesty do již existující skupiny.
+ */
+async function addRequestsToGroup(groupRequests, groupId) {
+  const requestIds = groupRequests.map(r => r.id);
+  await prisma.request.updateMany({
+    where: { id: { in: requestIds } },
+    data: { idGroup: groupId }
+  });
+  console.log(`Přidáno ${groupRequests.length} requestů do existující skupiny ID ${groupId}.`);
 }
