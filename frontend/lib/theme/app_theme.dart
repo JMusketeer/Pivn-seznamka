@@ -12,15 +12,14 @@ class AppTheme {
     tertiaryContainer: const Color(0xFFFEF3C7), // Not Needed?
     appBarColor: const Color(0xFFFBB117), // Not Needed?
     error: const Color(0xFFB40000), // Red for errors
-
   );
 
   // Define custom dark theme colors
   static final FlexSchemeColor _darkScheme = FlexSchemeColor.from(
-    primary: const Color(0xFF2B1D1A), // Primary Color
-    primaryContainer: const Color(0xFFD4C5B0), // White Background
-    secondary: const Color(0xFF55301D), // Secondary Color
-    secondaryContainer: const Color(0xFFF6F6E3), // White Background 30%
+    primary: const Color(0xFFD4C5B0), // Primary Color
+    primaryContainer: const Color(0xFF2B1D1A), // White Background
+    secondary: const Color(0xFFF6F6E3), // Secondary Color
+    secondaryContainer: const Color(0xFF55301D), // White Background 30%
     tertiary: const Color(0xFFFFFFFF), // Tertiary Color
     tertiaryContainer: const Color(0xFF92400E), // Not Needed?
     appBarColor: const Color(0xFF78350F), // Not Needed?
@@ -65,4 +64,3 @@ class AppTheme {
     );
   }
 }
-
