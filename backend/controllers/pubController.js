@@ -222,7 +222,8 @@ export const getPubs = async (req, res) => {
  * Vyžaduje JWT token v Authorization headeru (middleware authenticateToken).
  * Middleware přidá req.user.email do requestu.
  * Hlasování je možné pouze do stanoveného času.
- * 
+ * Uživatel může hlasovat pouze jednou pro jednu hospodu ve skupině.
+ *
  * @param {Object} req - Express request objekt
  * @param {Object} res - Express response objekt
  */
@@ -254,8 +255,8 @@ export const votePub = async (req, res) => {
 
     if (now >= deadline) {
       const deadlineTime = `${PUB_VOTING_DEADLINE_HOUR}:${PUB_VOTING_DEADLINE_MINUTE.toString().padStart(2, '0')}`;
-      return res.status(400).json({ 
-        error: `Hlasování je možné pouze do ${deadlineTime}.` 
+      return res.status(400).json({
+        error: `Hlasování je možné pouze do ${deadlineTime}.`
       });
     }
 
@@ -268,8 +269,8 @@ export const votePub = async (req, res) => {
     });
 
     if (!userRequest || !userRequest.idGroup) {
-      return res.status(404).json({ 
-        error: 'Pro dnešní den nejste v žádné skupině.' 
+      return res.status(404).json({
+        error: 'Pro dnešní den nejste v žádné skupině.'
       });
     }
 
@@ -284,44 +285,275 @@ export const votePub = async (req, res) => {
     });
 
     if (!pub) {
-      return res.status(404).json({ 
-        error: `Hospoda s ID ${idPub} neexistuje.` 
+      return res.status(404).json({
+        error: `Hospoda s ID ${idPub} neexistuje.`
       });
     }
 
     if (pub.idGroup !== idGroup) {
-      return res.status(400).json({ 
-        error: 'Tato hospoda nepatří do vaší skupiny.' 
+      return res.status(400).json({
+        error: 'Tato hospoda nepatří do vaší skupiny.'
       });
     }
 
-    // 6. Inkrementace hlasů (pokud votes je null, nastavíme na 1)
-    const currentVotes = pub.votes || 0;
-    const updatedPub = await prisma.pub.update({
-      where: { id: idPub },
-      data: {
-        votes: currentVotes + 1,
+    // 6. Kontrola, zda uživatel již nehlasoval ve své skupině
+    const existingVote = await prisma.pubVote.findUnique({
+      where: {
+        voterUser_idGroup: {
+          voterUser: userEmail,
+          idGroup: idGroup,
+        },
       },
       include: {
-        group: true,
+        pub: true,
       },
     });
 
-    // 7. Vrátíme aktualizovaný pub
+    if (existingVote) {
+      return res.status(400).json({
+        error: `Již jste hlasovali pro hospodu "${existingVote.pub.name}". Nelze hlasovat vícekrát.`
+      });
+    }
+
+    // 7. Vytvoření hlasu v transakci (vytvoření PubVote + aktualizace votes)
+    const [newVote, updatedPub] = await prisma.$transaction([
+      prisma.pubVote.create({
+        data: {
+          idPub: idPub,
+          idGroup: idGroup,
+          voterUser: userEmail,
+        },
+      }),
+      prisma.pub.update({
+        where: { id: idPub },
+        data: {
+          votes: {
+            increment: 1,
+          },
+        },
+        include: {
+          group: true,
+        },
+      }),
+    ]);
+
+    // 8. Vrátíme aktualizovaný pub
     res.status(200).json({
       message: 'Hlas byl úspěšně přidán.',
       pub: updatedPub,
     });
   } catch (error) {
     console.error('Chyba při hlasování:', error);
-    
+
     // Handle Prisma errors
     if (error.code === 'P2025') {
-      return res.status(404).json({ 
-        error: 'Hospoda nenalezena.' 
+      return res.status(404).json({
+        error: 'Hospoda nenalezena.'
       });
     }
-    
+
+    if (error.code === 'P2002') {
+      return res.status(400).json({
+        error: 'Již jste hlasovali ve své skupině.'
+      });
+    }
+
+    res.status(500).json({ error: 'Při zpracování požadavku nastala interní chyba serveru.' });
+  }
+};
+
+/**
+ * Získá hlas aktuálního uživatele v jeho skupině.
+ * Vyžaduje JWT token v Authorization headeru (middleware authenticateToken).
+ * Vrátí informaci o tom, pro jakou hospodu uživatel hlasoval.
+ *
+ * @param {Object} req - Express request objekt
+ * @param {Object} res - Express response objekt
+ */
+export const getMyVote = async (req, res) => {
+  const userEmail = req.user.email;
+
+  try {
+    // 1. Získání aktuálního data
+    const today = getPragueToday();
+
+    // 2. Najdeme request uživatele pro dnešek a získáme ID skupiny
+    const userRequest = await prisma.request.findFirst({
+      where: {
+        emailUser: userEmail,
+        date: today,
+      },
+    });
+
+    if (!userRequest || !userRequest.idGroup) {
+      return res.status(404).json({
+        error: 'Pro dnešní den nejste v žádné skupině.'
+      });
+    }
+
+    const idGroup = userRequest.idGroup;
+
+    // 3. Najdeme hlas uživatele v této skupině
+    const vote = await prisma.pubVote.findUnique({
+      where: {
+        voterUser_idGroup: {
+          voterUser: userEmail,
+          idGroup: idGroup,
+        },
+      },
+      include: {
+        pub: true,
+        group: true,
+      },
+    });
+
+    if (!vote) {
+      return res.status(200).json({
+        hasVoted: false,
+        vote: null,
+      });
+    }
+
+    // 4. Vrátíme informaci o hlasu
+    res.status(200).json({
+      hasVoted: true,
+      vote: vote,
+    });
+  } catch (error) {
+    console.error('Chyba při získávání hlasu:', error);
+    res.status(500).json({ error: 'Při zpracování požadavku nastala interní chyba serveru.' });
+  }
+};
+
+/**
+ * Změní hlas uživatele na jinou hospodu ve skupině.
+ * Vyžaduje JWT token v Authorization headeru (middleware authenticateToken).
+ * Uživatel musí mít již existující hlas, který chce změnit.
+ *
+ * @param {Object} req - Express request objekt
+ * @param {Object} res - Express response objekt
+ */
+export const changeVote = async (req, res) => {
+  const { idPub } = req.body;
+  const userEmail = req.user.email;
+
+  try {
+    // 1. Validace povinných polí
+    if (idPub === undefined || idPub === null) {
+      return res.status(400).json({ error: 'ID hospody je vyžadováno.' });
+    }
+
+    // 2. Validace typu
+    if (typeof idPub !== 'number' || !Number.isInteger(idPub)) {
+      return res.status(400).json({ error: 'ID hospody musí být číslo.' });
+    }
+
+    if (idPub <= 0) {
+      return res.status(400).json({ error: 'ID hospody musí být kladné číslo.' });
+    }
+
+    // 3. Kontrola času
+    const now = new Date();
+    const today = getPragueToday();
+    const deadline = new Date(today);
+    deadline.setHours(PUB_VOTING_DEADLINE_HOUR, PUB_VOTING_DEADLINE_MINUTE, 0, 0);
+
+    if (now >= deadline) {
+      const deadlineTime = `${PUB_VOTING_DEADLINE_HOUR}:${PUB_VOTING_DEADLINE_MINUTE.toString().padStart(2, '0')}`;
+      return res.status(400).json({
+        error: `Změna hlasu je možná pouze do ${deadlineTime}.`
+      });
+    }
+
+    // 4. Najdeme request uživatele pro dnešek
+    const userRequest = await prisma.request.findFirst({
+      where: {
+        emailUser: userEmail,
+        date: today,
+      },
+    });
+
+    if (!userRequest || !userRequest.idGroup) {
+      return res.status(404).json({
+        error: 'Pro dnešní den nejste v žádné skupině.'
+      });
+    }
+
+    const idGroup = userRequest.idGroup;
+
+    // 5. Najdeme existující hlas uživatele
+    const existingVote = await prisma.pubVote.findUnique({
+      where: {
+        voterUser_idGroup: {
+          voterUser: userEmail,
+          idGroup: idGroup,
+        },
+      },
+    });
+
+    if (!existingVote) {
+      return res.status(400).json({
+        error: 'Ještě jste nehlasovali. Použijte endpoint pro hlasování.'
+      });
+    }
+
+    // 6. Kontrola, zda se nejedná o stejnou hospodu
+    if (existingVote.idPub === idPub) {
+      return res.status(400).json({
+        error: 'Již jste hlasovali pro tuto hospodu.'
+      });
+    }
+
+    // 7. Ověření existence nové hospody
+    const newPub = await prisma.pub.findUnique({
+      where: { id: idPub },
+    });
+
+    if (!newPub) {
+      return res.status(404).json({
+        error: `Hospoda s ID ${idPub} neexistuje.`
+      });
+    }
+
+    if (newPub.idGroup !== idGroup) {
+      return res.status(400).json({
+        error: 'Tato hospoda nepatří do vaší skupiny.'
+      });
+    }
+
+    // 8. Změna hlasu v transakci
+    const [updatedVote, oldPub, updatedNewPub] = await prisma.$transaction([
+      // Změnit záznam v pub_vote
+      prisma.pubVote.update({
+        where: { id: existingVote.id },
+        data: { idPub: idPub },
+      }),
+      // Snížit hlasy staré hospody
+      prisma.pub.update({
+        where: { id: existingVote.idPub },
+        data: { votes: { decrement: 1 } },
+      }),
+      // Zvýšit hlasy nové hospody
+      prisma.pub.update({
+        where: { id: idPub },
+        data: { votes: { increment: 1 } },
+        include: { group: true },
+      }),
+    ]);
+
+    res.status(200).json({
+      message: 'Hlas byl úspěšně změněn.',
+      pub: updatedNewPub,
+    });
+  } catch (error) {
+    console.error('Chyba při změně hlasu:', error);
+
+    if (error.code === 'P2025') {
+      return res.status(404).json({
+        error: 'Hospoda nenalezena.'
+      });
+    }
+
     res.status(500).json({ error: 'Při zpracování požadavku nastala interní chyba serveru.' });
   }
 };
