@@ -29,6 +29,10 @@ jest.unstable_mockModule('../lib/prisma.js', () => ({
 jest.unstable_mockModule('../systemVariables.js', () => ({
   REQUEST_DEADLINE_HOUR: 10,
   REQUEST_DEADLINE_MINUTE: 30,
+  PUB_VOTING_DEADLINE_HOUR: 17,
+  PUB_VOTING_DEADLINE_MINUTE: 30,
+  ARRIVAL_TIME_WINDOW_HOURS: 2,
+  VSE_EMAIL_DOMAIN: '@vse.cz',
 }));
 
 // Dynamické importy po mockování

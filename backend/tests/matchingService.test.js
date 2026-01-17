@@ -85,27 +85,33 @@ describe('Matching Service Algorithm', () => {
 
   it('should prioritize language and group size', async () => {
     // Arrange
-    // 4 lidi, stejná lokace, žádný strict gender.
+    // 7 lidí, stejná lokace, žádný strict gender.
     // První 3 chtějí malou skupinu (numOfPeople=1 -> target 3) a jazyk 1.
-    // Čtvrtý chce jazyk 2.
-    
+    // Další 4 chtějí jazyk 2.
+
     const mockRequests = [
       { id: 1, idLocation: 1, sameGender: false, numOfPeople: 1, idPreferredLanguage: 1, numOfBeers: 3, user: { idGender: 1 } }, // Target size 3
       { id: 2, idLocation: 1, sameGender: false, numOfPeople: 1, idPreferredLanguage: 1, numOfBeers: 3, user: { idGender: 1 } },
       { id: 3, idLocation: 1, sameGender: false, numOfPeople: 1, idPreferredLanguage: 1, numOfBeers: 3, user: { idGender: 1 } },
       // Tihle 3 by měli tvořit skupinu (protože leader chce 3)
-      
-      { id: 4, idLocation: 1, sameGender: false, numOfPeople: 3, idPreferredLanguage: 2, numOfBeers: 1, user: { idGender: 1 } },
+
+      { id: 4, idLocation: 1, sameGender: false, numOfPeople: 2, idPreferredLanguage: 2, numOfBeers: 1, user: { idGender: 1 } }, // Target 4
+      { id: 5, idLocation: 1, sameGender: false, numOfPeople: 2, idPreferredLanguage: 2, numOfBeers: 1, user: { idGender: 1 } },
+      { id: 6, idLocation: 1, sameGender: false, numOfPeople: 2, idPreferredLanguage: 2, numOfBeers: 1, user: { idGender: 1 } },
+      { id: 7, idLocation: 1, sameGender: false, numOfPeople: 2, idPreferredLanguage: 2, numOfBeers: 1, user: { idGender: 1 } },
     ];
 
     prisma.request.findMany.mockResolvedValue(mockRequests);
-    prisma.group.create.mockResolvedValue({ id: 1 });
+
+    // Mock group creation to return unique IDs
+    let groupId = 1;
+    prisma.group.create.mockImplementation(() => Promise.resolve({ id: groupId++ }));
 
     // Act
     await runMatching();
 
     // Assert
-    // Měly by vzniknout 2 skupiny. První 3 lidi (EN) a zbytek (CZ).
+    // Měly by vzniknout 2 skupiny. První 3 lidi (jazyk 1) a druhá 4 (jazyk 2).
     expect(prisma.group.create).toHaveBeenCalledTimes(2);
   });
 });
