@@ -136,8 +136,30 @@ class _HomeScreenState extends State<HomeScreen> {
                     letterSpacing: -2,
                   ),
                 ),
-                const SizedBox(height: 30),
-                // Central beer button
+                // Deadline time display
+                if (_deadlineTime != null) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withAlpha(77),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      'Deadline: $_deadlineTime',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF2B1D1A),
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 20),
+                // Central beer button - ENLARGED
                 GestureDetector(
                   onTap: () {
                     Navigator.push(
@@ -152,8 +174,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     });
                   },
                   child: Container(
-                    width: 160,
-                    height: 160,
+                    width: 180,
+                    height: 180,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: Colors.white,
@@ -168,8 +190,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Center(
                       child: Image.asset(
                         'assets/images/beer_icon.png',
-                        width: 100,
-                        height: 100,
+                        width: 120,
+                        height: 120,
                         fit: BoxFit.contain,
                       ),
                     ),
@@ -179,19 +201,19 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ),
-          // Left quote - positioned below center button
+          // Left quote - positioned lower, at left edge (matching Figma)
           Positioned(
-            left: 20,
-            top: screenHeight * 0.52,
+            left: 16,
+            top: screenHeight * 0.56,
             child: SizedBox(
-              width: screenWidth * 0.42,
+              width: screenWidth * 0.48,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
                     '"Któž su boží bojovníci, ti jenž piwko pijí!"',
                     style: TextStyle(
-                      fontSize: 15,
+                      fontSize: 16,
                       fontWeight: FontWeight.w600,
                       fontStyle: FontStyle.italic,
                       color: Color(0xFF2B1D1A),
@@ -210,19 +232,19 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-          // Right top quote
+          // Right top quote - positioned next to button on right (matching Figma)
           Positioned(
-            right: 20,
-            top: screenHeight * 0.48,
+            right: 16,
+            top: screenHeight * 0.46,
             child: SizedBox(
-              width: screenWidth * 0.38,
+              width: screenWidth * 0.40,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   const Text(
                     '"Kdo pil zemřel, kdo nepil taky!"',
                     style: TextStyle(
-                      fontSize: 15,
+                      fontSize: 16,
                       fontWeight: FontWeight.w600,
                       fontStyle: FontStyle.italic,
                       color: Color(0xFF2B1D1A),
@@ -242,19 +264,19 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-          // Right bottom quote
+          // Right bottom quote - positioned lower right (matching Figma)
           Positioned(
-            right: 30,
-            bottom: screenHeight * 0.18,
+            right: 24,
+            bottom: screenHeight * 0.16,
             child: SizedBox(
-              width: screenWidth * 0.45,
+              width: screenWidth * 0.48,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   const Text(
                     '"Nejradši mám jedno orosené"',
                     style: TextStyle(
-                      fontSize: 15,
+                      fontSize: 16,
                       fontWeight: FontWeight.w600,
                       fontStyle: FontStyle.italic,
                       color: Color(0xFF2B1D1A),
