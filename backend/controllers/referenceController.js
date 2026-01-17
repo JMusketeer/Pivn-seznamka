@@ -1,5 +1,5 @@
 import { prisma } from '../lib/prisma.js';
-import { REQUEST_DEADLINE_HOUR, REQUEST_DEADLINE_MINUTE } from '../systemVariables.js';
+import { REQUEST_DEADLINE_HOUR, REQUEST_DEADLINE_MINUTE, PUB_VOTING_DEADLINE_HOUR, PUB_VOTING_DEADLINE_MINUTE } from '../systemVariables.js';
 
 /**
  * Získá seznam všech genderů.
@@ -103,3 +103,24 @@ export const getDeadline = async (req, res) => {
   }
 };
 
+/**
+ * Získá časový limit pro hlasování o hospodě a přidávání hospod.
+ * Veřejný endpoint (nevyžaduje autentizaci).
+ * 
+ * @param {Object} req - Express request objekt
+ * @param {Object} res - Express response objekt
+ */
+export const getPubVotingDeadline = async (req, res) => {
+  try {
+    const deadlineTime = `${PUB_VOTING_DEADLINE_HOUR}:${PUB_VOTING_DEADLINE_MINUTE.toString().padStart(2, '0')}`;
+    
+    res.status(200).json({
+      hour: PUB_VOTING_DEADLINE_HOUR,
+      minute: PUB_VOTING_DEADLINE_MINUTE,
+      time: deadlineTime,
+    });
+  } catch (error) {
+    console.error('Chyba při získávání deadline pro hlasování o hospodě:', error);
+    res.status(500).json({ error: 'Při zpracování požadavku nastala interní chyba serveru.' });
+  }
+};
