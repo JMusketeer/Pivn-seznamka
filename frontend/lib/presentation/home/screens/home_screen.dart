@@ -194,7 +194,7 @@ class _HomeScreenState extends State<HomeScreen> {
           // Left quote - bottom left, below the button (matching Figma)
           Positioned(
             left: 16,
-            top: screenHeight * 0.55,
+            top: screenHeight * 0.60,
             child: SizedBox(
               width: screenWidth * 0.45,
               child: Column(
@@ -222,10 +222,10 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-          // Right quote - CENTER right, level with the button (matching Figma)
+          // Right quote - below button on right side
           Positioned(
             right: 16,
-            top: screenHeight * 0.43,
+            top: screenHeight * 0.52,
             child: SizedBox(
               width: screenWidth * 0.38,
               child: Column(
