@@ -136,30 +136,20 @@ class _HomeScreenState extends State<HomeScreen> {
                     letterSpacing: -2,
                   ),
                 ),
-                // Deadline time display
+                // Deadline time display - subtle version
                 if (_deadlineTime != null) ...[
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withAlpha(77),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      'Deadline: $_deadlineTime',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF2B1D1A),
-                      ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Deadline: $_deadlineTime',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: const Color(0xFF2B1D1A).withAlpha(153),
                     ),
                   ),
                 ],
-                const SizedBox(height: 20),
-                // Central beer button - ENLARGED
+                const SizedBox(height: 16),
+                // Central beer button - EVEN LARGER
                 GestureDetector(
                   onTap: () {
                     Navigator.push(
@@ -174,8 +164,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     });
                   },
                   child: Container(
-                    width: 180,
-                    height: 180,
+                    width: 200,
+                    height: 200,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: Colors.white,
@@ -190,8 +180,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Center(
                       child: Image.asset(
                         'assets/images/beer_icon.png',
-                        width: 120,
-                        height: 120,
+                        width: 140,
+                        height: 140,
                         fit: BoxFit.contain,
                       ),
                     ),
@@ -201,12 +191,12 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ),
-          // Left quote - positioned lower, at left edge (matching Figma)
+          // Left quote - bottom left, below the button (matching Figma)
           Positioned(
             left: 16,
-            top: screenHeight * 0.56,
+            top: screenHeight * 0.55,
             child: SizedBox(
-              width: screenWidth * 0.48,
+              width: screenWidth * 0.45,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -232,12 +222,12 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-          // Right top quote - positioned next to button on right (matching Figma)
+          // Right quote - CENTER right, level with the button (matching Figma)
           Positioned(
             right: 16,
-            top: screenHeight * 0.46,
+            top: screenHeight * 0.43,
             child: SizedBox(
-              width: screenWidth * 0.40,
+              width: screenWidth * 0.38,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -264,12 +254,12 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-          // Right bottom quote - positioned lower right (matching Figma)
+          // Bottom right quote - just above navbar (matching Figma)
           Positioned(
             right: 24,
-            bottom: screenHeight * 0.16,
+            bottom: screenHeight * 0.22,
             child: SizedBox(
-              width: screenWidth * 0.48,
+              width: screenWidth * 0.50,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
