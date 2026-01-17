@@ -8,14 +8,14 @@ import '../../../../application/auth/auth_event.dart';
 import '../../../../application/auth/auth_state.dart';
 import '../../../../data/models/user_models.dart';
 import '../../../../core/utils/validators.dart';
-import '../../../main.dart';
+
 import '../../main_navigation_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   final bool isFirstLogin;
-  
+
   const ProfileScreen({super.key, this.isFirstLogin = false});
-  
+
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
@@ -28,13 +28,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _fieldController = TextEditingController();
   final _semesterController = TextEditingController();
   final _favBeerController = TextEditingController();
-  
+
   int? _selectedGenderId;
   bool _isEditing = false;
   bool _hasShownDialog = false;
-  List<Gender> _genders = [Gender(id: 1, type: 'Muž'),Gender(id: 2, type: 'Žena'),Gender(id: 3, type: 'Jiné'),Gender(id: 4, type: 'Nechci sdělovat')]; // Hardcode solution for error viz kanban
+  List<Gender> _genders = [
+    Gender(id: 1, type: 'Muž'),
+    Gender(id: 2, type: 'Žena'),
+    Gender(id: 3, type: 'Jiné'),
+    Gender(id: 4, type: 'Nechci sdělovat'),
+  ]; // Hardcode solution for error viz kanban
   UserWithGender? _currentUser; // Uložit aktuálního uživatele lokálně
-  
+
   @override
   void initState() {
     super.initState();
@@ -43,7 +48,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       context.read<UserBloc>().add(LoadCurrentUserRequested());
       context.read<UserBloc>().add(LoadGendersRequested());
     }
-    
+
     // Pokud je to první přihlášení, zobrazit výzvu k aktualizaci po načtení dat
     if (widget.isFirstLogin) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -51,7 +56,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       });
     }
   }
-  
+
   @override
   void dispose() {
     _nameController.dispose();
@@ -62,7 +67,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _favBeerController.dispose();
     super.dispose();
   }
-  
+
   void _populateFields(UserWithGender user) {
     _nameController.text = user.name ?? '';
     _surnameController.text = user.surname ?? '';
@@ -72,27 +77,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _favBeerController.text = user.favBeer ?? '';
     _selectedGenderId = user.idGender;
   }
-  
+
   void _handleSave() {
     if (_formKey.currentState!.validate()) {
       final request = UpdateProfileRequest(
-        name: _nameController.text.trim().isEmpty ? null : _nameController.text.trim(),
-        surname: _surnameController.text.trim().isEmpty ? null : _surnameController.text.trim(),
-        faculty: _facultyController.text.trim().isEmpty 
-            ? null 
+        name: _nameController.text.trim().isEmpty
+            ? null
+            : _nameController.text.trim(),
+        surname: _surnameController.text.trim().isEmpty
+            ? null
+            : _surnameController.text.trim(),
+        faculty: _facultyController.text.trim().isEmpty
+            ? null
             : int.tryParse(_facultyController.text.trim()),
-        field: _fieldController.text.trim().isEmpty ? null : _fieldController.text.trim(),
-        semester: _semesterController.text.trim().isEmpty 
-            ? null 
+        field: _fieldController.text.trim().isEmpty
+            ? null
+            : _fieldController.text.trim(),
+        semester: _semesterController.text.trim().isEmpty
+            ? null
             : int.tryParse(_semesterController.text.trim()),
-        favBeer: _favBeerController.text.trim().isEmpty ? null : _favBeerController.text.trim(),
+        favBeer: _favBeerController.text.trim().isEmpty
+            ? null
+            : _favBeerController.text.trim(),
         idGender: _selectedGenderId,
       );
-      
+
       context.read<UserBloc>().add(UpdateProfileRequested(request));
     }
   }
-  
+
   void _showUpdatePromptDialog(BuildContext context, UserWithGender user) {
     showDialog(
       context: context,
@@ -113,7 +126,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
   }
-  
+
   @override
   Widget build(BuildContext context) {
     return BlocListener<AuthBloc, AuthState>(
@@ -155,82 +168,82 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ],
         ),
         body: BlocConsumer<UserBloc, UserState>(
-        listener: (context, state) {
-          if (state is UserLoaded) {
-            _currentUser = state.user;
+          listener: (context, state) {
+            if (state is UserLoaded) {
+              _currentUser = state.user;
 
-            // Only populate fields when NOT editing, otherwise you overwrite user input
-            if (!_isEditing) {
-              _populateFields(state.user);
-            }
+              // Only populate fields when NOT editing, otherwise you overwrite user input
+              if (!_isEditing) {
+                _populateFields(state.user);
+              }
 
-            if (widget.isFirstLogin && !_isEditing && !_hasShownDialog) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (!mounted) return;
-                setState(() {
-                  _isEditing = true;
-                  _hasShownDialog = true;
+              if (widget.isFirstLogin && !_isEditing && !_hasShownDialog) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted) return;
+                  setState(() {
+                    _isEditing = true;
+                    _hasShownDialog = true;
+                  });
+                  _showUpdatePromptDialog(context, state.user);
                 });
-                _showUpdatePromptDialog(context, state.user);
-              });
-            }
+              }
+            } else if (state is UserUpdated) {
+              _currentUser = state.user; // Uložit aktualizovaná user data
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Profil byl úspěšně aktualizován'),
+                  backgroundColor: Colors.green,
+                ),
+              );
+              setState(() => _isEditing = false);
+              // Znovu načíst uživatele pro aktualizaci UI
+              context.read<UserBloc>().add(LoadCurrentUserRequested());
 
-
-          } else if (state is UserUpdated) {
-            _currentUser = state.user; // Uložit aktualizovaná user data
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Profil byl úspěšně aktualizován'),
-                backgroundColor: Colors.green,
-              ),
-            );
-            setState(() => _isEditing = false);
-            // Znovu načíst uživatele pro aktualizaci UI
-            context.read<UserBloc>().add(LoadCurrentUserRequested());
-            
-            // Pokud je to první přihlášení a data byla aktualizována, zobrazit možnost jít na HomeScreen
-            if (widget.isFirstLogin) {
+              // Pokud je to první přihlášení a data byla aktualizována, zobrazit možnost jít na HomeScreen
+              if (widget.isFirstLogin) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: const Text(
+                      'Profil aktualizován! Můžete pokračovat na hlavní obrazovku.',
+                    ),
+                    backgroundColor: Colors.green,
+                    action: SnackBarAction(
+                      label: 'Domů',
+                      textColor: Colors.white,
+                      onPressed: () {
+                        Navigator.of(context).pushReplacement(
+                          MaterialPageRoute(
+                            builder: (_) => const MainNavigationScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                );
+              }
+            } else if (state is GendersLoaded) {
+              setState(() => _genders = state.genders);
+              // GendersLoaded nezmění user data, takže je necháme jak jsou
+            } else if (state is UserError) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: const Text('Profil aktualizován! Můžete pokračovat na hlavní obrazovku.'),
-                  backgroundColor: Colors.green,
-                  action: SnackBarAction(
-                    label: 'Domů',
-                    textColor: Colors.white,
-                    onPressed: () {
-                      Navigator.of(context).pushReplacement(
-                        MaterialPageRoute(
-                          builder: (_) => const HomeScreen(),
-                        ),
-                      );
-                    },
-                  ),
+                  content: Text(state.message),
+                  backgroundColor: Colors.red,
                 ),
               );
             }
-          } else if (state is GendersLoaded) {
-            setState(() => _genders = state.genders);
-            // GendersLoaded nezmění user data, takže je necháme jak jsou
-          } else if (state is UserError) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: Colors.red,
-              ),
-            );
-          }
-        },
-        builder: (context, state) {
+          },
+          builder: (context, state) {
             // Pokud načítáme a nemáme user data, zobrazit loading
             if (state is UserLoading && _currentUser == null) {
               return const Center(child: CircularProgressIndicator());
             }
-            
+
             // Zobrazit user data pokud je máme (buď z UserLoaded/UserUpdated nebo z lokální proměnné)
             // GendersLoaded nezmění user data, takže můžeme zobrazit stávající data
             if (_currentUser != null) {
               final user = _currentUser!;
-              
+
               return SingleChildScrollView(
                 padding: const EdgeInsets.all(16.0),
                 child: Form(
@@ -250,7 +263,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                           child: Row(
                             children: [
-                              Icon(Icons.info_outline, color: Colors.blue.shade700),
+                              Icon(
+                                Icons.info_outline,
+                                color: Colors.blue.shade700,
+                              ),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Text(
@@ -272,7 +288,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         enabled: false,
                       ),
                       const SizedBox(height: 16),
-                      
+
                       // Name
                       TextFormField(
                         controller: _nameController,
@@ -283,14 +299,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                         enabled: _isEditing,
                         validator: (value) {
-                          if (_isEditing && value != null && value.isNotEmpty && value.length > 100) {
+                          if (_isEditing &&
+                              value != null &&
+                              value.isNotEmpty &&
+                              value.length > 100) {
                             return 'Jméno může mít maximálně 100 znaků';
                           }
                           return null;
                         },
                       ),
                       const SizedBox(height: 16),
-                      
+
                       // Surname
                       TextFormField(
                         controller: _surnameController,
@@ -301,14 +320,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                         enabled: _isEditing,
                         validator: (value) {
-                          if (_isEditing && value != null && value.isNotEmpty && value.length > 100) {
+                          if (_isEditing &&
+                              value != null &&
+                              value.isNotEmpty &&
+                              value.length > 100) {
                             return 'Příjmení může mít maximálně 100 znaků';
                           }
                           return null;
                         },
                       ),
                       const SizedBox(height: 16),
-                      
+
                       // Faculty
                       TextFormField(
                         controller: _facultyController,
@@ -321,7 +343,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         enabled: _isEditing,
                       ),
                       const SizedBox(height: 16),
-                      
+
                       // Field
                       TextFormField(
                         controller: _fieldController,
@@ -333,7 +355,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         enabled: _isEditing,
                       ),
                       const SizedBox(height: 16),
-                      
+
                       // Semester
                       TextFormField(
                         controller: _semesterController,
@@ -357,7 +379,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         },
                       ),
                       const SizedBox(height: 16),
-                      
+
                       // Fav Beer
                       TextFormField(
                         controller: _favBeerController,
@@ -369,11 +391,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         enabled: _isEditing,
                       ),
                       const SizedBox(height: 16),
-                      
+
                       // Gender
                       _genders.isEmpty
                           ? TextFormField(
-                              initialValue: user.gender?.type ?? 'Načítání pohlaví...',
+                              initialValue:
+                                  user.gender?.type ?? 'Načítání pohlaví...',
                               decoration: const InputDecoration(
                                 labelText: 'Pohlaví',
                                 prefixIcon: Icon(Icons.people),
@@ -382,7 +405,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               enabled: false,
                             )
                           : DropdownButtonFormField<int>(
-                              key: ValueKey('gender_${_genders.length}_$_selectedGenderId'),
+                              key: ValueKey(
+                                'gender_${_genders.length}_$_selectedGenderId',
+                              ),
                               initialValue: _selectedGenderId,
                               decoration: const InputDecoration(
                                 labelText: 'Pohlaví',
@@ -402,7 +427,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   : null,
                             ),
                       const SizedBox(height: 32),
-                      
+
                       // Save/Cancel buttons
                       if (_isEditing) ...[
                         ElevatedButton(
@@ -414,7 +439,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ? const SizedBox(
                                   height: 20,
                                   width: 20,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
                                 )
                               : const Text('Uložit'),
                         ),
@@ -425,27 +452,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               : () {
                                   setState(() => _isEditing = false);
                                   // Znovu načíst data pro reset
-                                  context.read<UserBloc>().add(LoadCurrentUserRequested());
+                                  context.read<UserBloc>().add(
+                                    LoadCurrentUserRequested(),
+                                  );
                                   // Pokud je to první přihlášení a uživatel zruší, nabídnout možnost jít na HomeScreen
                                   if (widget.isFirstLogin) {
                                     showDialog(
                                       context: context,
                                       builder: (context) => AlertDialog(
-                                        title: const Text('Přeskočit aktualizaci?'),
+                                        title: const Text(
+                                          'Přeskočit aktualizaci?',
+                                        ),
                                         content: const Text(
                                           'Můžete aktualizovat své údaje později. Chcete pokračovat na hlavní obrazovku?',
                                         ),
                                         actions: [
                                           TextButton(
-                                            onPressed: () => Navigator.of(context).pop(),
+                                            onPressed: () =>
+                                                Navigator.of(context).pop(),
                                             child: const Text('Zůstat'),
                                           ),
                                           TextButton(
                                             onPressed: () {
                                               Navigator.of(context).pop();
-                                              Navigator.of(context).pushReplacement(
+                                              Navigator.of(
+                                                context,
+                                              ).pushReplacement(
                                                 MaterialPageRoute(
-                                                  builder: (_) => const HomeScreen(),
+                                                  builder: (_) =>
+                                                      const MainNavigationScreen(),
                                                 ),
                                               );
                                             },
@@ -464,19 +499,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               );
             }
-            
+
             if (state is UserError) {
               return Center(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.error_outline, size: 64, color: Colors.red),
+                    const Icon(
+                      Icons.error_outline,
+                      size: 64,
+                      color: Colors.red,
+                    ),
                     const SizedBox(height: 16),
                     Text(state.message),
                     const SizedBox(height: 16),
                     ElevatedButton(
                       onPressed: () {
-                        context.read<UserBloc>().add(LoadCurrentUserRequested());
+                        context.read<UserBloc>().add(
+                          LoadCurrentUserRequested(),
+                        );
                       },
                       child: const Text('Zkusit znovu'),
                     ),
@@ -484,12 +525,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               );
             }
-            
-          return const Center(child: Text('Načítání...'));
-        },
+
+            return const Center(child: Text('Načítání...'));
+          },
         ),
       ),
     );
   }
 }
-
