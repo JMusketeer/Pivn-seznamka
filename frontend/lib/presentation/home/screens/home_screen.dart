@@ -96,170 +96,186 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildHomeContent(BuildContext context) {
-    return Stack(
-      children: [
-        // Main content
-        Column(
-          children: [
-            const SizedBox(height: 40),
-            // Header text
-            const Text(
-              'Klikni a pojď',
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF2B1D1A),
-              ),
-            ),
-            const Text(
-              'na',
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF2B1D1A),
-              ),
-            ),
-            const SizedBox(height: 8),
-            // "Piwko!" title
-            const Text(
-              'Piwko!',
-              style: TextStyle(
-                fontSize: 64,
-                fontWeight: FontWeight.w900,
-                color: Color(0xFF2B1D1A),
-                fontFamily: 'Inter',
-                letterSpacing: -2,
-              ),
-            ),
-            const SizedBox(height: 40),
-            // Central beer button
-            GestureDetector(
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const RequestFlowScreen()),
-                ).then((_) {
-                  context.read<RequestBloc>().add(LoadRequestRequested());
-                });
-              },
-              child: Container(
-                width: 180,
-                height: 180,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.15),
-                      blurRadius: 30,
-                      offset: const Offset(0, 10),
+    final screenHeight = MediaQuery.of(context).size.height;
+    final screenWidth = MediaQuery.of(context).size.width;
+
+    return SizedBox.expand(
+      child: Stack(
+        children: [
+          // Main content
+          Positioned.fill(
+            child: Column(
+              children: [
+                const SizedBox(height: 40),
+                // Header text
+                const Text(
+                  'Klikni a pojď',
+                  style: TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF2B1D1A),
+                  ),
+                ),
+                const Text(
+                  'na',
+                  style: TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF2B1D1A),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                // "Piwko!" title
+                const Text(
+                  'Piwko!',
+                  style: TextStyle(
+                    fontSize: 64,
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFF2B1D1A),
+                    fontFamily: 'Inter',
+                    letterSpacing: -2,
+                  ),
+                ),
+                const SizedBox(height: 30),
+                // Central beer button
+                GestureDetector(
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const RequestFlowScreen(),
+                      ),
+                    ).then((_) {
+                      if (mounted) {
+                        context.read<RequestBloc>().add(LoadRequestRequested());
+                      }
+                    });
+                  },
+                  child: Container(
+                    width: 160,
+                    height: 160,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withAlpha(38),
+                          blurRadius: 30,
+                          offset: const Offset(0, 10),
+                        ),
+                      ],
                     ),
-                  ],
+                    child: Center(
+                      child: Image.asset(
+                        'assets/images/beer_icon.png',
+                        width: 100,
+                        height: 100,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ),
                 ),
-                child: Center(
-                  child: Text('🍺', style: TextStyle(fontSize: 80)),
-                ),
+                const Spacer(),
+              ],
+            ),
+          ),
+          // Left quote - positioned below center button
+          Positioned(
+            left: 20,
+            top: screenHeight * 0.52,
+            child: SizedBox(
+              width: screenWidth * 0.42,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    '"Któž su boží bojovníci, ti jenž piwko pijí!"',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      fontStyle: FontStyle.italic,
+                      color: Color(0xFF2B1D1A),
+                      height: 1.3,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Jan Hus v bitvě u Sudoměře',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: const Color(0xFF2B1D1A).withAlpha(178),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const Spacer(),
-          ],
-        ),
-        // Left quote
-        Positioned(
-          left: 20,
-          top: MediaQuery.of(context).size.height * 0.45,
-          child: SizedBox(
-            width: 140,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '"Któž su boží bojovníci, ti jenž piwko pijí!"',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    fontStyle: FontStyle.italic,
-                    color: Color(0xFF2B1D1A),
-                    height: 1.3,
+          ),
+          // Right top quote
+          Positioned(
+            right: 20,
+            top: screenHeight * 0.48,
+            child: SizedBox(
+              width: screenWidth * 0.38,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  const Text(
+                    '"Kdo pil zemřel, kdo nepil taky!"',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      fontStyle: FontStyle.italic,
+                      color: Color(0xFF2B1D1A),
+                      height: 1.3,
+                    ),
+                    textAlign: TextAlign.right,
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Jan Hus v bitvě u Sudoměře',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Color(0xFF2B1D1A).withOpacity(0.7),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Napoleon Bonaparte',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: const Color(0xFF2B1D1A).withAlpha(178),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
-        // Right top quote
-        Positioned(
-          right: 20,
-          top: MediaQuery.of(context).size.height * 0.42,
-          child: SizedBox(
-            width: 130,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  '"Kdo pil zemřel, kdo nepil taky!"',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    fontStyle: FontStyle.italic,
-                    color: Color(0xFF2B1D1A),
-                    height: 1.3,
+          // Right bottom quote
+          Positioned(
+            right: 30,
+            bottom: screenHeight * 0.18,
+            child: SizedBox(
+              width: screenWidth * 0.45,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  const Text(
+                    '"Nejradši mám jedno orosené"',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      fontStyle: FontStyle.italic,
+                      color: Color(0xFF2B1D1A),
+                      height: 1.3,
+                    ),
+                    textAlign: TextAlign.right,
                   ),
-                  textAlign: TextAlign.right,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Napoleon Bonaparte',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Color(0xFF2B1D1A).withOpacity(0.7),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Franta Pepa Jednička',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: const Color(0xFF2B1D1A).withAlpha(178),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
-        // Right bottom quote
-        Positioned(
-          right: 40,
-          bottom: MediaQuery.of(context).size.height * 0.15,
-          child: SizedBox(
-            width: 150,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  '"Nejradši mám jedno orosené"',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    fontStyle: FontStyle.italic,
-                    color: Color(0xFF2B1D1A),
-                    height: 1.3,
-                  ),
-                  textAlign: TextAlign.right,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Franta Pepa Jednička',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Color(0xFF2B1D1A).withOpacity(0.7),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
