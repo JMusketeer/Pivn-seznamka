@@ -3,6 +3,8 @@ import { PUB_VOTING_DEADLINE_HOUR, PUB_VOTING_DEADLINE_MINUTE } from '../systemV
 
 /** @author Zuzana Tomková <3 (s velikou pomocí) */
 
+const MAX_PUB_NAME_LENGTH = 100;
+
 const getPragueToday = () => {
   const now = new Date();
   const formatter = new Intl.DateTimeFormat('en-US', {
@@ -40,6 +42,16 @@ export const addPub = async (req, res) => {
     // 2. Validace datového typu
     if (typeof name !== 'string' || name.trim() === '') {
       return res.status(400).json({ error: 'Název hospody nesmí být prázdný.' });
+    }
+
+    // 2.1. Normalizace názvu (odstranění přebytečných mezer)
+    const normalizedName = name.trim().replace(/\s+/g, ' ');
+
+    // 2.2. Validace maximální délky názvu
+    if (normalizedName.length > MAX_PUB_NAME_LENGTH) {
+      return res.status(400).json({ 
+        error: `Název hospody nesmí být delší než ${MAX_PUB_NAME_LENGTH} znaků.` 
+      });
     }
 
     // 3. Kontrola času - zda je před stanoveným časem pro přidávání hospod
@@ -83,10 +95,27 @@ export const addPub = async (req, res) => {
       });
     }
 
+    // 5.5. Kontrola duplicitního názvu hospody ve skupině (case-insensitive)
+    const existingPub = await prisma.pub.findFirst({
+      where: {
+        idGroup: idGroup,
+        name: {
+          equals: normalizedName,
+          mode: 'insensitive', // Case-insensitive comparison (PostgreSQL)
+        },
+      },
+    });
+
+    if (existingPub) {
+      return res.status(400).json({ 
+        error: 'Hospoda s tímto názvem již existuje ve vaší skupině.' 
+      });
+    }
+
     // 6. Vytvoření pubu v databázi
     const newPub = await prisma.pub.create({
       data: {
-        name: name.trim(),
+        name: normalizedName,
         idGroup: idGroup,
         votes: 0, // Počáteční počet hlasů je 0
       },
@@ -102,6 +131,14 @@ export const addPub = async (req, res) => {
     });
   } catch (error) {
     console.error('Chyba při přidávání hospody:', error);
+    
+    // Handle Prisma unique constraint violations
+    if (error.code === 'P2002') {
+      return res.status(400).json({ 
+        error: 'Hospoda s tímto názvem již existuje.' 
+      });
+    }
+    
     res.status(500).json({ error: 'Při zpracování požadavku nastala interní chyba serveru.' });
   }
 };
@@ -157,15 +194,22 @@ export const getPubs = async (req, res) => {
       include: {
         group: true,
       },
-      orderBy: {
-        id: 'asc', // Seřadíme podle ID
-      },
+      orderBy: [
+        { votes: 'desc' }, // Nejdříve podle počtu hlasů (sestupně)
+        { id: 'asc' },     // Pak podle ID (pro konzistenci)
+      ],
     });
 
-    // 5. Vrátíme seznam pubů
+    // 5. Extrahujeme názvy a hlasy do samostatných polí
+    const names = pubs.map(pub => pub.name);
+    const votes = pubs.map(pub => pub.votes || 0);
+
+    // 6. Vrátíme seznam pubů s dodatečnými informacemi
     res.status(200).json({
       pubs: pubs,
       count: pubs.length,
+      names: names,
+      votes: votes,
     });
   } catch (error) {
     console.error('Chyba při získávání hospod:', error);
@@ -195,6 +239,11 @@ export const votePub = async (req, res) => {
     // 2. Validace typu
     if (typeof idPub !== 'number' || !Number.isInteger(idPub)) {
       return res.status(400).json({ error: 'ID hospody musí být číslo.' });
+    }
+
+    // 2.1. Validace, že ID je kladné číslo
+    if (idPub <= 0) {
+      return res.status(400).json({ error: 'ID hospody musí být kladné číslo.' });
     }
 
     // 3. Kontrola času - zda je před stanoveným časem pro hlasování
@@ -265,6 +314,14 @@ export const votePub = async (req, res) => {
     });
   } catch (error) {
     console.error('Chyba při hlasování:', error);
+    
+    // Handle Prisma errors
+    if (error.code === 'P2025') {
+      return res.status(404).json({ 
+        error: 'Hospoda nenalezena.' 
+      });
+    }
+    
     res.status(500).json({ error: 'Při zpracování požadavku nastala interní chyba serveru.' });
   }
 };
