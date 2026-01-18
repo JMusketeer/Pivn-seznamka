@@ -335,8 +335,6 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
           color: colorScheme.surface.withAlpha(245),
           border: isSelected
               ? Border.all(color: colorScheme.primary, width: 4)
-              : isHighlighted
-              ? Border.all(color: colorScheme.primary.withAlpha(100), width: 3)
               : null,
           boxShadow: [
             BoxShadow(
@@ -362,7 +360,6 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
               'assets/images/beer_icon.png',
               width: size * 0.22,
               height: size * 0.22,
-              color: isHighlighted ? const Color(0xFFE8891A) : null,
             ),
           ],
         ),
