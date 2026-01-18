@@ -23,5 +23,16 @@ class ApiConstants {
   static const String referenceLocations = '/api/reference/locations';
   static const String referenceLanguages = '/api/reference/languages';
   static const String referenceDeadline = '/api/reference/deadline';
+
+  // Group endpoints
+  static const String groupCurrent = '/api/group/current';
+  static const String groupHistory = '/api/group/history';
+
+  // Pub endpoints
+  static const String pubAdd = '/api/pub/add';
+  static const String pubGet = '/api/pub/get';
+  static const String pubVote = '/api/pub/vote';
+  static const String pubMyVote = '/api/pub/my-vote';
+  static const String pubChangeVote = '/api/pub/change-vote';
 }
 

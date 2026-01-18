@@ -5,6 +5,7 @@ import requestRoutes from './routes/requestRoutes.js'; // Importujeme request ro
 import referenceRoutes from './routes/referenceRoutes.js'; // Importujeme reference router
 import reportRoutes from './routes/reportRoutes.js'; // Importujeme report router
 import groupRoutes from './routes/groupRoutes.js'; // Importujeme group router
+import pubRoutes from './routes/pubRoutes.js'; // ZUZANOOOOO
 import dotenv from 'dotenv';
 import { getPragueToday } from './utils/dateUtils.js';
 import cron from 'node-cron';
@@ -43,6 +44,10 @@ app.use('/api/reference', referenceRoutes);
 app.use('/api/report', reportRoutes);
 // Všechny routy definované v groupRoutes budou mít prefix /api/group
 app.use('/api/group', groupRoutes);
+
+//ZUZANO!!!!!
+app.use('/api/pub', pubRoutes)
+
 
 // --- CRON JOBS (Automatické úlohy) ---
 // Nastavení automatického párování na čas deadline requestů (např. 17:00)
