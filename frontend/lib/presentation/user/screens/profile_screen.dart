@@ -455,12 +455,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   fontWeight: FontWeight.w500,
                 ),
               ),
-              const SizedBox(width: 8),
-              Icon(
-                Icons.edit,
-                size: 18,
-                color: colorScheme.tertiary.withAlpha(180),
-              ),
+              if (_isEditing) ...[
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.edit,
+                  size: 18,
+                  color: colorScheme.tertiary.withAlpha(180),
+                ),
+              ],
             ],
           ),
         ),
