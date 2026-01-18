@@ -4,7 +4,7 @@ import '../application/auth/auth_bloc.dart';
 import '../application/user/user_event.dart';
 import '../core/di/injection.dart';
 import 'user/screens/profile_screen.dart';
-import 'user/screens/placeholder_screen.dart';
+import 'group/screens/group_screen.dart';
 import 'home/screens/home_screen.dart';
 
 class MainNavigationScreen extends StatefulWidget {
@@ -85,8 +85,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
       body: IndexedStack(
         index: _currentIndex,
         children: [
-          // Index 0: Group/Placeholder (left icon)
-          const PlaceholderScreen(),
+          // Index 0: Group (left icon)
+          const GroupScreen(),
           // Index 1: Home (center - beer icon)
           const HomeScreen(),
           // Index 2: Profile (right icon)
