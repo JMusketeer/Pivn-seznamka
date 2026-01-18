@@ -4,6 +4,7 @@ import '../../../application/group/group_history_bloc.dart';
 import '../../../application/group/group_history_event.dart';
 import '../../../application/group/group_history_state.dart';
 import '../../../data/models/group_models.dart';
+import 'group_detail_screen.dart';
 
 class PastGroupsScreen extends StatelessWidget {
   const PastGroupsScreen({super.key});
@@ -175,7 +176,11 @@ class _GroupHistoryCard extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: () {
-            // TODO: Navigate to group detail
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (context) => GroupDetailScreen(groupItem: group),
+              ),
+            );
           },
           borderRadius: BorderRadius.circular(16),
           child: Padding(

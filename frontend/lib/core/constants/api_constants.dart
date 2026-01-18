@@ -34,5 +34,13 @@ class ApiConstants {
   static const String pubVote = '/api/pub/vote';
   static const String pubMyVote = '/api/pub/my-vote';
   static const String pubChangeVote = '/api/pub/change-vote';
+
+  // Report endpoints
+  static const String reportCreate = '/api/report/create';
+  static const String reportList = '/api/report/list';
+  static const String reportMyReports = '/api/report/my-reports';
+
+  // Group detail endpoint
+  static String groupDetail(int id) => '/api/group/$id';
 }
 

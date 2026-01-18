@@ -6,6 +6,7 @@ import '../models/group_models.dart';
 abstract class GroupRemoteDataSource {
   Future<GetGroupResponse> getCurrentGroup();
   Future<List<GroupHistoryItem>> getGroupHistory();
+  Future<Group> getGroupDetail(int groupId);
 }
 
 class GroupRemoteDataSourceImpl implements GroupRemoteDataSource {
@@ -146,6 +147,34 @@ class GroupRemoteDataSourceImpl implements GroupRemoteDataSource {
       print('❌ Error in getGroupHistory: $e');
       print('❌ Stack trace: $stackTrace');
       throw ServerException('Neočekávaná chyba při načítání historie: $e');
+    }
+  }
+
+  @override
+  Future<Group> getGroupDetail(int groupId) async {
+    try {
+      print('🔍 Fetching group detail for ID: $groupId');
+      final response = await dio.get('/api/group/$groupId');
+
+      print('📦 Response status: ${response.statusCode}');
+
+      if (response.statusCode == 200 && response.data != null) {
+        return Group.fromJson(response.data as Map<String, dynamic>);
+      } else {
+        throw ServerException('Skupina nenalezena');
+      }
+    } on DioException catch (e) {
+      print('❌ DioException in getGroupDetail: ${e.type}');
+      print('❌ Status code: ${e.response?.statusCode}');
+
+      if (e.response?.statusCode == 404) {
+        throw ServerException('Skupina nenalezena');
+      }
+
+      throw ServerException('Chyba při načítání detailu skupiny');
+    } catch (e) {
+      print('❌ Error in getGroupDetail: $e');
+      throw ServerException('Neočekávaná chyba: $e');
     }
   }
 }
