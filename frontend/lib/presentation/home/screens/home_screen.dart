@@ -25,6 +25,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   String? _deadlineTime;
   bool _isAfterDeadline = false;
+  bool _isAfterPubVotingDeadline = false;
 
   @override
   Widget build(BuildContext context) {
@@ -60,6 +61,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   final deadlineMinute = state.deadline.minute;
                   _isAfterDeadline = now.hour > deadlineHour ||
                       (now.hour == deadlineHour && now.minute >= deadlineMinute);
+
+                  // Check if current time is after pub voting deadline (17:30)
+                  const pubVotingDeadlineHour = 17;
+                  const pubVotingDeadlineMinute = 30;
+                  _isAfterPubVotingDeadline = now.hour > pubVotingDeadlineHour ||
+                      (now.hour == pubVotingDeadlineHour && now.minute >= pubVotingDeadlineMinute);
                 });
               } else if (state is RequestCreated || state is RequestUpdated) {
                 context.read<RequestBloc>().add(LoadRequestRequested());
@@ -390,7 +397,9 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                'Hlasování o hospodě',
+                                _isAfterPubVotingDeadline 
+                                    ? 'Vybraná hospoda'
+                                    : 'Hlasování o hospodě',
                                 style: TextStyle(
                                   fontSize: 20,
                                   fontWeight: FontWeight.bold,
@@ -399,13 +408,14 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ],
                           ),
-                          IconButton(
-                            onPressed: () => _showAddPubDialog(context),
-                            icon: Icon(
-                              Icons.add_circle,
-                              color: colorScheme.secondary,
+                          if (!_isAfterPubVotingDeadline)
+                            IconButton(
+                              onPressed: () => _showAddPubDialog(context),
+                              icon: Icon(
+                                Icons.add_circle,
+                                color: colorScheme.secondary,
+                              ),
                             ),
-                          ),
                         ],
                       ),
                       const SizedBox(height: 16),
@@ -419,6 +429,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               color: colorScheme.tertiary.withAlpha(179),
                             ),
                           )
+                        else if (_isAfterPubVotingDeadline)
+                          _buildWinningPubCard(context, pubState.pubs.first)
                         else
                           ...pubState.pubs.map((pub) => _buildVotablePubCard(
                                 context,
@@ -555,6 +567,58 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWinningPubCard(BuildContext context, PubItem pub) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: colorScheme.secondary.withAlpha(77),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colorScheme.secondary, width: 3),
+      ),
+      child: Column(
+        children: [
+          Icon(
+            Icons.emoji_events,
+            size: 48,
+            color: colorScheme.secondary,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            pub.name,
+            style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.bold,
+              color: colorScheme.tertiary,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.thumb_up,
+                size: 18,
+                color: colorScheme.secondary,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                '${pub.votes} hlasů',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: colorScheme.secondary,
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
