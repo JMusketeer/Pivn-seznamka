@@ -332,11 +332,11 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
         height: size,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: isHighlighted
-              ? colorScheme.primaryContainer.withAlpha(230)
-              : colorScheme.surface.withAlpha(245),
+          color: colorScheme.surface.withAlpha(245),
           border: isSelected
               ? Border.all(color: colorScheme.primary, width: 4)
+              : isHighlighted
+              ? Border.all(color: colorScheme.primary.withAlpha(100), width: 3)
               : null,
           boxShadow: [
             BoxShadow(
