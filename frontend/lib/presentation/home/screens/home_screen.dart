@@ -42,7 +42,8 @@ class _HomeScreenState extends State<HomeScreen> {
           },
         ),
         BlocProvider(
-          create: (context) => Injection.groupBloc..add(LoadCurrentGroupRequested()),
+          create: (context) =>
+              Injection.groupBloc..add(LoadCurrentGroupRequested()),
         ),
         BlocProvider(
           create: (context) => Injection.pubBloc..add(LoadPubsRequested()),
@@ -59,14 +60,18 @@ class _HomeScreenState extends State<HomeScreen> {
                   final now = DateTime.now();
                   final deadlineHour = state.deadline.hour;
                   final deadlineMinute = state.deadline.minute;
-                  _isAfterDeadline = now.hour > deadlineHour ||
-                      (now.hour == deadlineHour && now.minute >= deadlineMinute);
+                  _isAfterDeadline =
+                      now.hour > deadlineHour ||
+                      (now.hour == deadlineHour &&
+                          now.minute >= deadlineMinute);
 
                   // Check if current time is after pub voting deadline (17:30)
                   const pubVotingDeadlineHour = 17;
                   const pubVotingDeadlineMinute = 30;
-                  _isAfterPubVotingDeadline = now.hour > pubVotingDeadlineHour ||
-                      (now.hour == pubVotingDeadlineHour && now.minute >= pubVotingDeadlineMinute);
+                  _isAfterPubVotingDeadline =
+                      now.hour > pubVotingDeadlineHour ||
+                      (now.hour == pubVotingDeadlineHour &&
+                          now.minute >= pubVotingDeadlineMinute);
                 });
               } else if (state is RequestCreated || state is RequestUpdated) {
                 context.read<RequestBloc>().add(LoadRequestRequested());
@@ -116,9 +121,7 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (context, state) {
         if (state is RequestLoading) {
           return Center(
-            child: CircularProgressIndicator(
-              color: colorScheme.onPrimary,
-            ),
+            child: CircularProgressIndicator(color: colorScheme.onPrimary),
           );
         }
 
@@ -147,9 +150,7 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (context, state) {
         if (state is GroupLoading) {
           return Center(
-            child: CircularProgressIndicator(
-              color: colorScheme.onPrimary,
-            ),
+            child: CircularProgressIndicator(color: colorScheme.onPrimary),
           );
         }
 
@@ -160,11 +161,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
-                    Icons.error_outline,
-                    size: 64,
-                    color: colorScheme.error,
-                  ),
+                  Icon(Icons.error_outline, size: 64, color: colorScheme.error),
                   const SizedBox(height: 16),
                   Text(
                     'Chyba',
@@ -178,15 +175,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   Text(
                     state.message,
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: colorScheme.tertiary,
-                    ),
+                    style: TextStyle(fontSize: 16, color: colorScheme.tertiary),
                   ),
                   const SizedBox(height: 24),
                   ElevatedButton.icon(
                     onPressed: () {
-                      context.read<GroupBloc>().add(LoadCurrentGroupRequested());
+                      context.read<GroupBloc>().add(
+                        LoadCurrentGroupRequested(),
+                      );
                     },
                     icon: const Icon(Icons.refresh),
                     label: const Text('Zkusit znovu'),
@@ -230,16 +226,15 @@ class _HomeScreenState extends State<HomeScreen> {
                   Text(
                     state.message,
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: colorScheme.tertiary,
-                    ),
+                    style: TextStyle(fontSize: 16, color: colorScheme.tertiary),
                   ),
                   if (state.reason != 'NOT_REGISTERED') ...[
                     const SizedBox(height: 24),
                     ElevatedButton.icon(
                       onPressed: () {
-                        context.read<GroupBloc>().add(LoadCurrentGroupRequested());
+                        context.read<GroupBloc>().add(
+                          LoadCurrentGroupRequested(),
+                        );
                       },
                       icon: const Icon(Icons.refresh),
                       label: const Text('Obnovit'),
@@ -333,10 +328,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  ...group.requests.map((request) => _buildMemberCard(
-                        context,
-                        request.user,
-                      )),
+                  ...group.requests.map(
+                    (request) => _buildMemberCard(context, request.user),
+                  ),
                 ],
               ),
             ),
@@ -397,7 +391,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                _isAfterPubVotingDeadline 
+                                _isAfterPubVotingDeadline
                                     ? 'Vybraná hospoda'
                                     : 'Hlasování o hospodě',
                                 style: TextStyle(
@@ -432,11 +426,13 @@ class _HomeScreenState extends State<HomeScreen> {
                         else if (_isAfterPubVotingDeadline)
                           _buildWinningPubCard(context, pubState.pubs.first)
                         else
-                          ...pubState.pubs.map((pub) => _buildVotablePubCard(
-                                context,
-                                pub,
-                                pubState.myVote,
-                              )),
+                          ...pubState.pubs.map(
+                            (pub) => _buildVotablePubCard(
+                              context,
+                              pub,
+                              pubState.myVote,
+                            ),
+                          ),
                       ],
                     ],
                   ),
@@ -584,11 +580,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       child: Column(
         children: [
-          Icon(
-            Icons.emoji_events,
-            size: 48,
-            color: colorScheme.secondary,
-          ),
+          Icon(Icons.emoji_events, size: 48, color: colorScheme.secondary),
           const SizedBox(height: 12),
           Text(
             pub.name,
@@ -603,11 +595,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                Icons.thumb_up,
-                size: 18,
-                color: colorScheme.secondary,
-              ),
+              Icon(Icons.thumb_up, size: 18, color: colorScheme.secondary),
               const SizedBox(width: 6),
               Text(
                 '${pub.votes} hlasů',
@@ -681,11 +669,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           if (votedForThis)
-            Icon(
-              Icons.check_circle,
-              color: colorScheme.secondary,
-              size: 28,
-            )
+            Icon(Icons.check_circle, color: colorScheme.secondary, size: 28)
           else if (!hasVoted)
             ElevatedButton(
               onPressed: () {
@@ -739,8 +723,8 @@ class _HomeScreenState extends State<HomeScreen> {
               if (controller.text.trim().isNotEmpty) {
                 Navigator.of(dialogContext).pop();
                 context.read<PubBloc>().add(
-                      AddPubRequested(name: controller.text.trim()),
-                    );
+                  AddPubRequested(name: controller.text.trim()),
+                );
               }
             },
             style: ElevatedButton.styleFrom(
@@ -1001,7 +985,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       _buildDetailRow(
                         context,
                         '🍺 Počet piv',
-                        '${request.numOfBeers}',
+                        _formatBeerAmount(request.numOfBeers),
                       ),
                       const SizedBox(height: 16),
                       _buildDetailRow(
@@ -1013,7 +997,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       _buildDetailRow(
                         context,
                         '👥 Počet lidí',
-                        '${request.numOfPeople}',
+                        _formatPeopleCount(request.numOfPeople),
                       ),
                       const SizedBox(height: 16),
                       _buildDetailRow(
@@ -1084,6 +1068,34 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ],
     );
+  }
+
+  String _formatBeerAmount(int? amount) {
+    if (amount == null) return '?';
+    switch (amount) {
+      case 1:
+        return '1-2';
+      case 2:
+        return '3-5';
+      case 3:
+        return '6+';
+      default:
+        return '$amount';
+    }
+  }
+
+  String _formatPeopleCount(int? count) {
+    if (count == null) return '?';
+    switch (count) {
+      case 1:
+        return '2-3';
+      case 2:
+        return '4-5';
+      case 3:
+        return '6';
+      default:
+        return '$count';
+    }
   }
 
   Widget _buildDetailRow(BuildContext context, String label, String value) {
