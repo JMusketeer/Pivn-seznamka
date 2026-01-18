@@ -633,7 +633,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             vertical: 14,
           ),
         ),
-        icon: Icon(Icons.check, color: colorScheme.tertiary),
+        icon: Icon(Icons.keyboard_arrow_down, color: colorScheme.tertiary),
         items: _genders.map((gender) {
           return DropdownMenuItem<int>(
             value: gender.id,
