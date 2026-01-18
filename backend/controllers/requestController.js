@@ -565,42 +565,64 @@ export const getArrivalTime = async (req, res) => {
     // 1. Nastavení aktuálního data (jen datum, bez času)
     const today = getPragueToday();
 
-    // 2. Najdeme request uživatele pro dnešní den
-    const request = await prisma.request.findFirst({
+    // 2. Najdeme request přihlášeného uživatele pro dnešní den, abychom zjistili jeho skupinu
+    const myRequest = await prisma.request.findFirst({
       where: {
         emailUser: userEmail,
         date: today,
       },
       select: {
         id: true,
-        arrivalTime: true,
-        idGroup: true,
+        idGroup: true, // Potřebujeme znát ID skupiny
       },
     });
 
-    // 3. Pokud request neexistuje nebo není přiřazen do skupiny
-    if (!request) {
+    // 3. Validace: Pokud request neexistuje nebo uživatel není ve skupině
+    if (!myRequest) {
       return res.status(404).json({ error: 'Pro dnešní den nemáte žádný request.' });
     }
 
-    if (!request.idGroup) {
+    if (!myRequest.idGroup) {
       return res.status(400).json({ 
         error: 'Nejste ještě přiřazeni do skupiny.' 
       });
     }
 
-    // 4. Vrátíme čas příchodu (formátujeme jako HH:mm)
-    let arrivalTimeFormatted = null;
-    if (request.arrivalTime) {
-      const time = new Date(request.arrivalTime);
-      const hours = time.getHours().toString().padStart(2, '0');
-      const minutes = time.getMinutes().toString().padStart(2, '0');
-      arrivalTimeFormatted = `${hours}:${minutes}`;
-    }
-
-    res.status(200).json({
-      arrivalTime: arrivalTimeFormatted,
+    // 4. Najdeme všechny requesty ve stejné skupině pro dnešní den
+    const groupRequests = await prisma.request.findMany({
+      where: {
+        idGroup: myRequest.idGroup, // Filtrujeme podle ID skupiny, kterou jsme zjistili výše
+        date: today,
+      },
+      select: {
+        emailUser: true,   // Je dobré vrátit i email, abyste věděli, čí je který čas
+        arrivalTime: true,
+      },
     });
+
+    // 5. Formátování časů pro všechny členy skupiny
+    const formattedArrivals = groupRequests.map((req) => {
+      let timeFormatted = null;
+
+      if (req.arrivalTime) {
+        const time = new Date(req.arrivalTime);
+        const hours = time.getHours().toString().padStart(2, '0');
+        const minutes = time.getMinutes().toString().padStart(2, '0');
+        timeFormatted = `${hours}:${minutes}`;
+      }
+
+      return {
+        email: req.emailUser,
+        arrivalTime: timeFormatted,
+        isMe: req.emailUser === userEmail // Volitelné: flag pro frontend, aby poznal, který čas je můj
+      };
+    });
+
+    // 6. Vrátíme pole časů
+    res.status(200).json({
+      groupArrivals: formattedArrivals,
+    });
+
   } catch (error) {
     console.error('Chyba při získávání času příchodu:', error);
     res.status(500).json({ error: 'Při zpracování požadavku nastala interní chyba serveru.' });
