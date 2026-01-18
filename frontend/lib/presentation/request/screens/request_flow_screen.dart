@@ -29,9 +29,9 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
   bool _locationsLoaded = false;
 
   // Wave fill level - based on current step (0.0 to 1.0)
-  // Step 0: 30%, Step 1: 50%, Step 2: 70%, Step 3: 85%
-  double get _waveLevel => _stepWaveLevels[_currentStep.clamp(0, 3)];
-  static const List<double> _stepWaveLevels = [0.30, 0.50, 0.70, 0.85];
+  // Step 0: 35%, Step 1: 60%, Step 2 (Review): 85%
+  double get _waveLevel => _stepWaveLevels[_currentStep.clamp(0, 2)];
+  static const List<double> _stepWaveLevels = [0.35, 0.60, 0.85];
 
   @override
   void initState() {
@@ -62,23 +62,14 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
       _selectedLocationName = locationName;
     });
     Future.delayed(const Duration(milliseconds: 200), () {
-      setState(() => _currentStep = 2);
-    });
-  }
-
-  void _onPeopleCountSelected(int count) {
-    setState(() {
-      _selectedPeopleCount = count;
-    });
-    Future.delayed(const Duration(milliseconds: 200), () {
-      setState(() => _currentStep = 3);
+      setState(() => _currentStep = 2); // Go directly to review
     });
   }
 
   void _onSkip() {
     switch (_currentStep) {
       case 0:
-        _selectedBeerAmount ??= 2;
+        _selectedBeerAmount ??= 1; // Default: 1-2 beers (value 1)
         setState(() => _currentStep = 1);
         break;
       case 1:
@@ -86,11 +77,8 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
           _selectedLocationId ??= _locations[0].id;
           _selectedLocationName ??= _locations[0].name;
         }
-        setState(() => _currentStep = 2);
-        break;
-      case 2:
-        _selectedPeopleCount ??= 1;
-        setState(() => _currentStep = 3);
+        _selectedPeopleCount ??= 1; // Default people count
+        setState(() => _currentStep = 2); // Go to review
         break;
     }
   }
@@ -254,8 +242,6 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
       case 1:
         return _buildLocationStep(state);
       case 2:
-        return _buildPeopleCountStep();
-      case 3:
         return _buildReviewStep(context);
       default:
         return const Center(child: Text('Neznámý krok'));
@@ -274,37 +260,37 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
           Expanded(
             child: Stack(
               children: [
-                // 6+ bubble (top left)
+                // 6+ bubble (top left) - sends value 3 to backend
                 Positioned(
                   left: 24,
                   top: screenHeight * 0.05,
                   child: _buildBeerBubble(
                     label: '6+',
-                    value: 6,
+                    value: 3,
                     size: 150,
-                    isSelected: _selectedBeerAmount == 6,
+                    isSelected: _selectedBeerAmount == 3,
                   ),
                 ),
-                // 3-5 bubble (right side)
+                // 3-5 bubble (right side) - sends value 2 to backend
                 Positioned(
                   right: 24,
                   top: screenHeight * 0.18,
                   child: _buildBeerBubble(
                     label: '3-5',
-                    value: 4,
+                    value: 2,
                     size: 130,
-                    isSelected: _selectedBeerAmount == 4,
+                    isSelected: _selectedBeerAmount == 2,
                   ),
                 ),
-                // 1-2 bubble (bottom left)
+                // 1-2 bubble (bottom left) - sends value 1 to backend
                 Positioned(
                   left: 32,
                   top: screenHeight * 0.32,
                   child: _buildBeerBubble(
                     label: '1-2',
-                    value: 2,
+                    value: 1,
                     size: 120,
-                    isSelected: _selectedBeerAmount == 2,
+                    isSelected: _selectedBeerAmount == 1,
                     isHighlighted: true,
                   ),
                 ),
@@ -479,115 +465,6 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
     );
   }
 
-  // ===== STEP 2: People Count =====
-  Widget _buildPeopleCountStep() {
-    final screenHeight = MediaQuery.of(context).size.height;
-
-    return SafeArea(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildHeader('Kolik lidí\nv cílové skupině?'),
-          Expanded(
-            child: Stack(
-              children: [
-                // 3+ bubble (top left)
-                Positioned(
-                  left: 24,
-                  top: screenHeight * 0.05,
-                  child: _buildPeopleCountBubble(
-                    label: '3+',
-                    value: 3,
-                    size: 150,
-                    isSelected: _selectedPeopleCount == 3,
-                  ),
-                ),
-                // 2 bubble (right side)
-                Positioned(
-                  right: 24,
-                  top: screenHeight * 0.18,
-                  child: _buildPeopleCountBubble(
-                    label: '2',
-                    value: 2,
-                    size: 130,
-                    isSelected: _selectedPeopleCount == 2,
-                  ),
-                ),
-                // 1 bubble (bottom left)
-                Positioned(
-                  left: 32,
-                  top: screenHeight * 0.32,
-                  child: _buildPeopleCountBubble(
-                    label: '1',
-                    value: 1,
-                    size: 120,
-                    isSelected: _selectedPeopleCount == 1,
-                    isHighlighted: true,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPeopleCountBubble({
-    required String label,
-    required int value,
-    required double size,
-    required bool isSelected,
-    bool isHighlighted = false,
-  }) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return GestureDetector(
-      onTap: () => _onPeopleCountSelected(value),
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: isHighlighted
-              ? colorScheme.primaryContainer.withAlpha(230)
-              : colorScheme.surface.withAlpha(245),
-          border: isSelected
-              ? Border.all(color: colorScheme.primary, width: 4)
-              : null,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withAlpha(15),
-              blurRadius: 20,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: size * 0.22,
-                fontWeight: FontWeight.bold,
-                color: colorScheme.tertiary,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Icon(
-              Icons.people_rounded,
-              size: size * 0.22,
-              color: isHighlighted
-                  ? const Color(0xFFE8891A)
-                  : colorScheme.tertiary,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   // ===== STEP 3: Review (Tvá skupina) =====
   Widget _buildReviewStep(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -702,28 +579,28 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
                   ),
                 ),
                 const SizedBox(height: 12),
-                // Slider-style display with number and dots
+                // Interactive slider for group size
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
+                    horizontal: 8,
+                    vertical: 8,
                   ),
                   decoration: BoxDecoration(
                     color: colorScheme.primaryContainer.withAlpha(150),
-                    borderRadius: BorderRadius.circular(25),
+                    borderRadius: BorderRadius.circular(30),
                   ),
                   child: Row(
                     children: [
                       Container(
-                        width: 36,
-                        height: 36,
+                        width: 40,
+                        height: 40,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: colorScheme.surface,
                         ),
                         child: Center(
                           child: Text(
-                            '$_selectedPeopleCount',
+                            '${_selectedPeopleCount ?? 1}',
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
@@ -732,22 +609,30 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
                           ),
                         ),
                       ),
-                      const SizedBox(width: 12),
                       Expanded(
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                          children: List.generate(
-                            6,
-                            (i) => Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: i < (_selectedPeopleCount ?? 1)
-                                    ? colorScheme.primary
-                                    : colorScheme.outline.withAlpha(100),
-                              ),
+                        child: SliderTheme(
+                          data: SliderTheme.of(context).copyWith(
+                            activeTrackColor: colorScheme.primary,
+                            inactiveTrackColor: colorScheme.outline.withAlpha(
+                              80,
                             ),
+                            thumbColor: colorScheme.surface,
+                            overlayColor: colorScheme.primary.withAlpha(30),
+                            trackHeight: 6,
+                            thumbShape: const RoundSliderThumbShape(
+                              enabledThumbRadius: 12,
+                            ),
+                          ),
+                          child: Slider(
+                            value: (_selectedPeopleCount ?? 1).toDouble(),
+                            min: 1,
+                            max: 6,
+                            divisions: 5,
+                            onChanged: (value) {
+                              setState(() {
+                                _selectedPeopleCount = value.round();
+                              });
+                            },
                           ),
                         ),
                       ),
@@ -875,8 +760,9 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
 
   String _getBeerLabel(int? amount) {
     if (amount == null) return '?';
-    if (amount >= 6) return '6+';
-    if (amount >= 3) return '3-5';
+    // Backend values: 1 = 1-2 beers, 2 = 3-5 beers, 3 = 6+ beers
+    if (amount == 3) return '6+';
+    if (amount == 2) return '3-5';
     return '1-2';
   }
 
