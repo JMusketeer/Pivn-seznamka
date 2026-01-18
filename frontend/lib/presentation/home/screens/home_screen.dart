@@ -1,13 +1,19 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../application/request/request_bloc.dart';
 import '../../../application/request/request_event.dart';
 import '../../../application/request/request_state.dart';
+import '../../../application/group/group_bloc.dart';
+import '../../../application/group/group_event.dart';
+import '../../../application/group/group_state.dart';
+import '../../../application/pub/pub_bloc.dart';
+import '../../../application/pub/pub_event.dart';
+import '../../../application/pub/pub_state.dart';
 import '../../../core/di/injection.dart';
 import '../../../data/models/request_models.dart';
+import '../../../data/models/group_models.dart';
+import '../../../data/models/pub_models.dart';
 import '../../request/screens/request_flow_screen.dart';
-import '../../group/screens/group_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -17,131 +23,72 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int? _deadlineHour;
-  int? _deadlineMinute;
-  Timer? _countdownTimer;
-  String _countdownText = '';
-  Request? _currentRequest;
-
-  @override
-  void dispose() {
-    _countdownTimer?.cancel();
-    super.dispose();
-  }
-
-  void _startCountdownTimer() {
-    _countdownTimer?.cancel();
-    _updateCountdown();
-    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      _updateCountdown();
-    });
-  }
-
-  void _updateCountdown() {
-    if (_deadlineHour == null || _deadlineMinute == null) return;
-
-    final now = DateTime.now();
-    final deadline = DateTime(
-      now.year,
-      now.month,
-      now.day,
-      _deadlineHour!,
-      _deadlineMinute!,
-    );
-
-    final difference = deadline.difference(now);
-
-    if (difference.isNegative) {
-      setState(() {
-        _countdownText = 'Uzavřeno';
-      });
-    } else {
-      final minutes = difference.inMinutes;
-      final seconds = difference.inSeconds % 60;
-      setState(() {
-        _countdownText =
-            '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
-      });
-    }
-  }
-
-  void _navigateBasedOnRequest(BuildContext context) {
-    if (_currentRequest != null) {
-      // Request exists - navigate to group screen
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => BlocProvider(
-            create: (context) => Injection.groupBloc,
-            child: const GroupScreen(),
-          ),
-        ),
-      );
-    } else {
-      // No request - navigate to request creation
-      final bloc = context.read<RequestBloc>();
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const RequestFlowScreen()),
-      ).then((_) {
-        if (mounted) {
-          bloc.add(LoadRequestRequested());
-        }
-      });
-    }
-  }
+  String? _deadlineTime;
+  bool _isAfterDeadline = false;
+  bool _isAfterPubVotingDeadline = false;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return BlocProvider(
-      create: (context) {
-        final bloc = Injection.requestBloc;
-        bloc.add(LoadRequestRequested());
-        bloc.add(LoadDeadlineRequested());
-        return bloc;
-      },
-      child: BlocListener<RequestBloc, RequestState>(
-        listener: (context, state) {
-          if (state is DeadlineLoaded) {
-            setState(() {
-              _deadlineHour = state.deadline.hour;
-              _deadlineMinute = state.deadline.minute;
-            });
-            _startCountdownTimer();
-          } else if (state is RequestLoaded) {
-            setState(() {
-              _currentRequest = state.request;
-            });
-          } else if (state is RequestCreated) {
-            setState(() {
-              _currentRequest = state.request;
-            });
-          } else if (state is RequestUpdated) {
-            setState(() {
-              _currentRequest = state.request;
-            });
-          } else if (state is RequestDeleted) {
-            setState(() {
-              _currentRequest = null;
-            });
-            context.read<RequestBloc>().add(LoadRequestRequested());
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Request byl úspěšně smazán.'),
-                backgroundColor: Colors.green,
-              ),
-            );
-          } else if (state is RequestError) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: Colors.red,
-              ),
-            );
-          }
-        },
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (context) {
+            final bloc = Injection.requestBloc;
+            bloc.add(LoadRequestRequested());
+            bloc.add(LoadDeadlineRequested());
+            return bloc;
+          },
+        ),
+        BlocProvider(
+          create: (context) => Injection.groupBloc..add(LoadCurrentGroupRequested()),
+        ),
+        BlocProvider(
+          create: (context) => Injection.pubBloc..add(LoadPubsRequested()),
+        ),
+      ],
+      child: MultiBlocListener(
+        listeners: [
+          BlocListener<RequestBloc, RequestState>(
+            listener: (context, state) {
+              if (state is DeadlineLoaded) {
+                setState(() {
+                  _deadlineTime = state.deadline.time;
+                  // Check if current time is after deadline
+                  final now = DateTime.now();
+                  final deadlineHour = state.deadline.hour;
+                  final deadlineMinute = state.deadline.minute;
+                  _isAfterDeadline = now.hour > deadlineHour ||
+                      (now.hour == deadlineHour && now.minute >= deadlineMinute);
+
+                  // Check if current time is after pub voting deadline (17:30)
+                  const pubVotingDeadlineHour = 17;
+                  const pubVotingDeadlineMinute = 30;
+                  _isAfterPubVotingDeadline = now.hour > pubVotingDeadlineHour ||
+                      (now.hour == pubVotingDeadlineHour && now.minute >= pubVotingDeadlineMinute);
+                });
+              } else if (state is RequestCreated || state is RequestUpdated) {
+                context.read<RequestBloc>().add(LoadRequestRequested());
+              } else if (state is RequestDeleted) {
+                context.read<RequestBloc>().add(LoadRequestRequested());
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Request byl úspěšně smazán.'),
+                    backgroundColor: Colors.green,
+                  ),
+                );
+              } else if (state is RequestError) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(state.message),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+              }
+            },
+          ),
+        ],
         child: Scaffold(
           body: Container(
             decoration: BoxDecoration(
@@ -152,31 +99,657 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             child: SafeArea(
-              child: BlocBuilder<RequestBloc, RequestState>(
-                builder: (context, state) {
-                  if (state is RequestLoading) {
-                    return Center(
-                      child: CircularProgressIndicator(
-                        color: colorScheme.onPrimary,
-                      ),
-                    );
-                  }
-
-                  // Update current request from state
-                  if (state is RequestLoaded) {
-                    _currentRequest = state.request;
-                  }
-
-                  if (_currentRequest != null) {
-                    return _buildRequestDetails(context, _currentRequest!);
-                  }
-
-                  return _buildHomeContent(context);
-                },
-              ),
+              child: _isAfterDeadline
+                  ? _buildGroupView(context)
+                  : _buildRequestView(context),
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildRequestView(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return BlocBuilder<RequestBloc, RequestState>(
+      builder: (context, state) {
+        if (state is RequestLoading) {
+          return Center(
+            child: CircularProgressIndicator(
+              color: colorScheme.onPrimary,
+            ),
+          );
+        }
+
+        Request? request;
+        if (state is RequestLoaded) {
+          request = state.request;
+        } else if (state is RequestCreated) {
+          request = state.request;
+        } else if (state is RequestUpdated) {
+          request = state.request;
+        }
+
+        if (request != null) {
+          return _buildRequestDetails(context, request);
+        }
+
+        return _buildHomeContent(context);
+      },
+    );
+  }
+
+  Widget _buildGroupView(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return BlocBuilder<GroupBloc, GroupState>(
+      builder: (context, state) {
+        if (state is GroupLoading) {
+          return Center(
+            child: CircularProgressIndicator(
+              color: colorScheme.onPrimary,
+            ),
+          );
+        }
+
+        if (state is GroupError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.error_outline,
+                    size: 64,
+                    color: colorScheme.error,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Chyba',
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.tertiary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    state.message,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 16,
+                      color: colorScheme.tertiary,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  ElevatedButton.icon(
+                    onPressed: () {
+                      context.read<GroupBloc>().add(LoadCurrentGroupRequested());
+                    },
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Zkusit znovu'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: colorScheme.primaryContainer,
+                      foregroundColor: colorScheme.tertiary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        if (state is GroupNotFound) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    state.reason == 'NOT_REGISTERED'
+                        ? Icons.event_busy
+                        : Icons.group_off,
+                    size: 64,
+                    color: colorScheme.tertiary.withAlpha(179),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    state.reason == 'NOT_REGISTERED'
+                        ? 'Nezaregistrovali jste se včas'
+                        : 'Žádná skupina',
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.tertiary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    state.message,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 16,
+                      color: colorScheme.tertiary,
+                    ),
+                  ),
+                  if (state.reason != 'NOT_REGISTERED') ...[
+                    const SizedBox(height: 24),
+                    ElevatedButton.icon(
+                      onPressed: () {
+                        context.read<GroupBloc>().add(LoadCurrentGroupRequested());
+                      },
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Obnovit'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: colorScheme.primaryContainer,
+                        foregroundColor: colorScheme.tertiary,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        }
+
+        if (state is GroupLoaded) {
+          return _buildGroupContent(context, state.group);
+        }
+
+        return const SizedBox.shrink();
+      },
+    );
+  }
+
+  Widget _buildGroupContent(BuildContext context, Group group) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        context.read<GroupBloc>().add(LoadCurrentGroupRequested());
+      },
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 20),
+            Text(
+              'Vaše skupina',
+              style: TextStyle(
+                fontSize: 32,
+                fontWeight: FontWeight.bold,
+                color: colorScheme.tertiary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Lokace: ${group.location.name}',
+              style: TextStyle(
+                fontSize: 18,
+                color: colorScheme.tertiary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            // Members section
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: colorScheme.primaryContainer.withAlpha(230),
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withAlpha(25),
+                    blurRadius: 20,
+                    offset: const Offset(0, 5),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.people,
+                        color: colorScheme.secondary,
+                        size: 24,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Členové (${group.requests.length})',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.tertiary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  ...group.requests.map((request) => _buildMemberCard(
+                        context,
+                        request.user,
+                      )),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 24),
+            // Pub voting section
+            BlocConsumer<PubBloc, PubState>(
+              listener: (context, state) {
+                if (state is PubAdded) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Hospoda byla úspěšně přidána'),
+                      backgroundColor: Colors.green,
+                    ),
+                  );
+                } else if (state is PubVoted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Hlas byl úspěšně přidán'),
+                      backgroundColor: Colors.green,
+                    ),
+                  );
+                } else if (state is PubError) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(state.message),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
+              },
+              builder: (context, pubState) {
+                return Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: colorScheme.primaryContainer.withAlpha(230),
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withAlpha(25),
+                        blurRadius: 20,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.local_bar,
+                                color: colorScheme.secondary,
+                                size: 24,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                _isAfterPubVotingDeadline 
+                                    ? 'Vybraná hospoda'
+                                    : 'Hlasování o hospodě',
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                  color: colorScheme.tertiary,
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (!_isAfterPubVotingDeadline)
+                            IconButton(
+                              onPressed: () => _showAddPubDialog(context),
+                              icon: Icon(
+                                Icons.add_circle,
+                                color: colorScheme.secondary,
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      if (pubState is PubLoading)
+                        const Center(child: CircularProgressIndicator())
+                      else if (pubState is PubsLoaded) ...[
+                        if (pubState.pubs.isEmpty)
+                          Text(
+                            'Zatím nebyly přidány žádné hospody',
+                            style: TextStyle(
+                              color: colorScheme.tertiary.withAlpha(179),
+                            ),
+                          )
+                        else if (_isAfterPubVotingDeadline)
+                          _buildWinningPubCard(context, pubState.pubs.first)
+                        else
+                          ...pubState.pubs.map((pub) => _buildVotablePubCard(
+                                context,
+                                pub,
+                                pubState.myVote,
+                              )),
+                      ],
+                    ],
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 100), // Space for navbar
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMemberCard(BuildContext context, GroupUser user) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colorScheme.surface.withAlpha(128),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            backgroundColor: colorScheme.secondary,
+            child: Text(
+              '${user.name[0]}${user.surname[0]}'.toUpperCase(),
+              style: TextStyle(
+                color: colorScheme.onSecondary,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${user.name} ${user.surname}',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: colorScheme.tertiary,
+                  ),
+                ),
+                if (user.faculty != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    user.faculty!,
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: colorScheme.tertiary.withAlpha(179),
+                    ),
+                  ),
+                ],
+                if (user.favBeer != null) ...[
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.sports_bar,
+                        size: 14,
+                        color: colorScheme.secondary,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        user.favBeer!,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: colorScheme.secondary,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPubCard(BuildContext context, Pub pub) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colorScheme.surface.withAlpha(128),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            pub.name,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: colorScheme.tertiary,
+            ),
+          ),
+          if (pub.address != null) ...[
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Icon(
+                  Icons.location_on,
+                  size: 14,
+                  color: colorScheme.tertiary.withAlpha(179),
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    pub.address!,
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: colorScheme.tertiary.withAlpha(179),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWinningPubCard(BuildContext context, PubItem pub) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: colorScheme.secondary.withAlpha(77),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colorScheme.secondary, width: 3),
+      ),
+      child: Column(
+        children: [
+          Icon(
+            Icons.emoji_events,
+            size: 48,
+            color: colorScheme.secondary,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            pub.name,
+            style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.bold,
+              color: colorScheme.tertiary,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.thumb_up,
+                size: 18,
+                color: colorScheme.secondary,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                '${pub.votes} hlasů',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: colorScheme.secondary,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVotablePubCard(
+    BuildContext context,
+    PubItem pub,
+    MyVoteResponse? myVote,
+  ) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final hasVoted = myVote?.hasVoted ?? false;
+    final votedForThis = hasVoted && myVote?.vote?.idPub == pub.id;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: votedForThis
+            ? colorScheme.secondary.withAlpha(51)
+            : colorScheme.surface.withAlpha(128),
+        borderRadius: BorderRadius.circular(12),
+        border: votedForThis
+            ? Border.all(color: colorScheme.secondary, width: 2)
+            : null,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  pub.name,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: colorScheme.tertiary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.thumb_up,
+                      size: 14,
+                      color: colorScheme.secondary,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${pub.votes} hlasů',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: colorScheme.tertiary.withAlpha(179),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          if (votedForThis)
+            Icon(
+              Icons.check_circle,
+              color: colorScheme.secondary,
+              size: 28,
+            )
+          else if (!hasVoted)
+            ElevatedButton(
+              onPressed: () {
+                context.read<PubBloc>().add(VotePubRequested(idPub: pub.id));
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: colorScheme.secondary,
+                foregroundColor: colorScheme.onSecondary,
+              ),
+              child: const Text('Hlasovat'),
+            )
+          else
+            OutlinedButton(
+              onPressed: () {
+                context.read<PubBloc>().add(ChangeVoteRequested(idPub: pub.id));
+              },
+              style: OutlinedButton.styleFrom(
+                foregroundColor: colorScheme.secondary,
+                side: BorderSide(color: colorScheme.secondary),
+              ),
+              child: const Text('Změnit'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _showAddPubDialog(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final controller = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Přidat hospodu'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            labelText: 'Název hospody',
+            hintText: 'Zadejte název hospody',
+          ),
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Zrušit'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              if (controller.text.trim().isNotEmpty) {
+                Navigator.of(dialogContext).pop();
+                context.read<PubBloc>().add(
+                      AddPubRequested(name: controller.text.trim()),
+                    );
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: colorScheme.secondary,
+              foregroundColor: colorScheme.onSecondary,
+            ),
+            child: const Text('Přidat'),
+          ),
+        ],
       ),
     );
   }
@@ -223,10 +796,33 @@ class _HomeScreenState extends State<HomeScreen> {
                     letterSpacing: -2,
                   ),
                 ),
+                // Deadline time display - subtle version
+                if (_deadlineTime != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Deadline: $_deadlineTime',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: colorScheme.tertiary.withAlpha(153),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
-                // Central beer button
+                // Central beer button - EVEN LARGER
                 GestureDetector(
-                  onTap: () => _navigateBasedOnRequest(context),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const RequestFlowScreen(),
+                      ),
+                    ).then((_) {
+                      if (mounted) {
+                        context.read<RequestBloc>().add(LoadRequestRequested());
+                      }
+                    });
+                  },
                   child: Container(
                     width: 200,
                     height: 200,
@@ -358,269 +954,131 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildRequestDetails(BuildContext context, Request request) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Column(
+    return Stack(
       children: [
-        // Header with title and user count
         Padding(
-          padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          padding: const EdgeInsets.all(24),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Title
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Vytváření',
-                    style: TextStyle(
-                      fontSize: 36,
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.tertiary,
-                      height: 1.1,
-                    ),
-                  ),
-                  Text(
-                    'skupiny',
-                    style: TextStyle(
-                      fontSize: 36,
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.tertiary,
-                      height: 1.1,
-                    ),
-                  ),
-                ],
-              ),
-              // User count badge
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: colorScheme.primaryContainer.withAlpha(200),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '${request.numOfPeople ?? 0}',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.tertiary,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Icon(Icons.people, size: 20, color: colorScheme.tertiary),
-                  ],
+              const SizedBox(height: 20),
+              Text(
+                'Váš Request',
+                style: TextStyle(
+                  fontSize: 32,
+                  fontWeight: FontWeight.bold,
+                  color: colorScheme.tertiary,
                 ),
               ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 24),
-
-        // Request details card
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: colorScheme.primaryContainer,
-                borderRadius: BorderRadius.circular(28),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withAlpha(25),
-                    blurRadius: 20,
-                    offset: const Offset(0, 5),
+              const SizedBox(height: 8),
+              if (_deadlineTime != null)
+                Text(
+                  'Deadline: $_deadlineTime',
+                  style: TextStyle(
+                    fontSize: 18,
+                    color: colorScheme.tertiary,
+                    fontWeight: FontWeight.w500,
                   ),
-                ],
-              ),
-              child: Column(
-                children: [
-                  // Beer count row
-                  _buildDetailRowNew(
-                    context,
-                    leadingWidget: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '${request.numOfBeers ?? 0}',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: colorScheme.tertiary,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Image.asset(
-                          'assets/images/beer_icon.png',
-                          width: 28,
-                          height: 28,
-                        ),
-                      ],
-                    ),
-                    label: 'počet piv',
-                  ),
-                  _buildDivider(context),
-
-                  // Location row
-                  _buildDetailRowNew(
-                    context,
-                    leadingWidget: Icon(
-                      Icons.location_city,
-                      size: 32,
-                      color: colorScheme.tertiary,
-                    ),
-                    label: 'na ${request.location?.name ?? 'Neznámá'}ě',
-                  ),
-                  _buildDivider(context),
-
-                  // Language row
-                  _buildDetailRowNew(
-                    context,
-                    leadingWidget: Text(
-                      request.idPreferredLanguage == 1 ? 'CZ' : 'EN',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.tertiary,
-                      ),
-                    ),
-                    label: request.idPreferredLanguage == 1
-                        ? 'pouze česky'
-                        : 'english only',
-                  ),
-                  _buildDivider(context),
-
-                  // Gender row
-                  _buildDetailRowNew(
-                    context,
-                    leadingWidget: Icon(
-                      Icons.person,
-                      size: 32,
-                      color: colorScheme.tertiary,
-                    ),
-                    label: request.sameGender == true
-                        ? 'pouze stejné pohlaví'
-                        : 'smíšená skupina',
-                  ),
-
-                  const Spacer(),
-
-                  // Action buttons
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      // Home button
-                      GestureDetector(
-                        onTap: () {
-                          // Navigate to edit request
-                          final bloc = context.read<RequestBloc>();
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  RequestFlowScreen(existingRequest: request),
-                            ),
-                          ).then((_) {
-                            if (mounted) {
-                              bloc.add(LoadRequestRequested());
-                            }
-                          });
-                        },
-                        child: Container(
-                          width: 64,
-                          height: 64,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: colorScheme.secondary,
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withAlpha(30),
-                                blurRadius: 10,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: Icon(
-                            Icons.home,
-                            size: 32,
-                            color: colorScheme.tertiary,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 24),
-                      // Delete/Exit button
-                      GestureDetector(
-                        onTap: () => _showDeleteConfirmation(context),
-                        child: Container(
-                          width: 72,
-                          height: 72,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: colorScheme.error,
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withAlpha(30),
-                                blurRadius: 10,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: Icon(
-                            Icons.logout,
-                            size: 32,
-                            color: colorScheme.onError,
-                          ),
-                        ),
+                ),
+              const SizedBox(height: 24),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: colorScheme.primaryContainer.withAlpha(230),
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withAlpha(25),
+                        blurRadius: 20,
+                        offset: const Offset(0, 5),
                       ),
                     ],
                   ),
-                ],
-              ),
-            ),
-          ),
-        ),
-
-        // Countdown timer at bottom
-        Container(
-          width: double.infinity,
-          margin: const EdgeInsets.fromLTRB(24, 16, 24, 100),
-          padding: const EdgeInsets.symmetric(vertical: 20),
-          decoration: BoxDecoration(
-            color: colorScheme.primaryContainer,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withAlpha(25),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Column(
-            children: [
-              Text(
-                'Uzavřeno za',
-                style: TextStyle(
-                  fontSize: 16,
-                  color: colorScheme.tertiary.withAlpha(200),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildDetailRow(
+                        context,
+                        '🍺 Počet piv',
+                        '${request.numOfBeers}',
+                      ),
+                      const SizedBox(height: 16),
+                      _buildDetailRow(
+                        context,
+                        '📍 Lokace',
+                        request.location?.name ?? 'Neznámá',
+                      ),
+                      const SizedBox(height: 16),
+                      _buildDetailRow(
+                        context,
+                        '👥 Počet lidí',
+                        '${request.numOfPeople}',
+                      ),
+                      const SizedBox(height: 16),
+                      _buildDetailRow(
+                        context,
+                        '⚧ Stejné pohlaví',
+                        request.sameGender == true ? 'Ano' : 'Ne',
+                      ),
+                      const SizedBox(height: 16),
+                      _buildDetailRow(
+                        context,
+                        '🗣️ Preferovaný jazyk',
+                        request.idPreferredLanguage == 1 ? 'Čeština' : 'World',
+                      ),
+                      const Spacer(),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => RequestFlowScreen(
+                                      existingRequest: request,
+                                    ),
+                                  ),
+                                ).then((_) {
+                                  context.read<RequestBloc>().add(
+                                    LoadRequestRequested(),
+                                  );
+                                });
+                              },
+                              icon: const Icon(Icons.edit),
+                              label: const Text('Upravit'),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: colorScheme.tertiary,
+                                side: BorderSide(color: colorScheme.tertiary),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              onPressed: () => _showDeleteConfirmation(context),
+                              icon: const Icon(Icons.delete),
+                              label: const Text('Smazat'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: colorScheme.error,
+                                foregroundColor: colorScheme.onError,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                _countdownText.isNotEmpty ? _countdownText : '--:--',
-                style: TextStyle(
-                  fontSize: 48,
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.tertiary,
-                  letterSpacing: 2,
-                ),
-              ),
+              const SizedBox(height: 100), // Space for navbar
             ],
           ),
         ),
@@ -628,33 +1086,30 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildDetailRowNew(
-    BuildContext context, {
-    required Widget leadingWidget,
-    required String label,
-  }) {
+  Widget _buildDetailRow(BuildContext context, String label, String value) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        children: [
-          SizedBox(width: 80, child: Center(child: leadingWidget)),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(fontSize: 18, color: colorScheme.tertiary),
-            ),
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w500,
+            color: colorScheme.tertiary,
           ),
-        ],
-      ),
+        ),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: colorScheme.secondary,
+          ),
+        ),
+      ],
     );
-  }
-
-  Widget _buildDivider(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Container(height: 1, color: colorScheme.tertiary.withAlpha(50));
   }
 
   void _showDeleteConfirmation(BuildContext context) {
