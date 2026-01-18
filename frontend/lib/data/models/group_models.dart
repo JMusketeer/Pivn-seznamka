@@ -1,5 +1,40 @@
 import '../../core/utils/json_utils.dart';
 
+class GroupHistoryItem {
+  final int id;
+  final String name;
+  final DateTime createdAt;
+  final int participantCount;
+
+  GroupHistoryItem({
+    required this.id,
+    required this.name,
+    required this.createdAt,
+    required this.participantCount,
+  });
+
+  factory GroupHistoryItem.fromJson(Map<String, dynamic> json) {
+    try {
+      // Backend returns: date, location, groupMembersCount, idGroup
+      final dateStr = json['date']?.toString();
+      final createdAt = dateStr != null && dateStr.isNotEmpty
+          ? DateTime.parse(dateStr)
+          : DateTime.now();
+
+      return GroupHistoryItem(
+        id: parseJsonInt(json['idGroup']),
+        name: json['location']?.toString() ?? 'Unknown Location',
+        createdAt: createdAt,
+        participantCount: parseJsonInt(json['groupMembersCount'] ?? 0),
+      );
+    } catch (e) {
+      print('❌ Error parsing GroupHistoryItem: $e');
+      print('JSON data: $json');
+      rethrow;
+    }
+  }
+}
+
 class GroupUser {
   final String name;
   final String surname;

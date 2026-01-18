@@ -18,6 +18,7 @@ import '../../application/auth/auth_bloc.dart';
 import '../../application/user/user_bloc.dart';
 import '../../application/request/request_bloc.dart';
 import '../../application/group/group_bloc.dart';
+import '../../application/group/group_history_bloc.dart';
 import '../../application/pub/pub_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -93,6 +94,10 @@ class Injection {
 
   static GroupBloc get groupBloc {
     return GroupBloc(groupRepository: groupRepository);
+  }
+
+  static GroupHistoryBloc get groupHistoryBloc {
+    return GroupHistoryBloc(groupRepository: groupRepository);
   }
 
   static PubBloc get pubBloc {

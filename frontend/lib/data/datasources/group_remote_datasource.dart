@@ -5,6 +5,7 @@ import '../models/group_models.dart';
 
 abstract class GroupRemoteDataSource {
   Future<GetGroupResponse> getCurrentGroup();
+  Future<List<GroupHistoryItem>> getGroupHistory();
 }
 
 class GroupRemoteDataSourceImpl implements GroupRemoteDataSource {
@@ -93,6 +94,58 @@ class GroupRemoteDataSourceImpl implements GroupRemoteDataSource {
         rethrow;
       }
       throw ServerException('Neočekávaná chyba při zpracování odpovědi: $e');
+    }
+  }
+
+  @override
+  Future<List<GroupHistoryItem>> getGroupHistory() async {
+    try {
+      print('🔍 Fetching group history from: ${ApiConstants.groupHistory}');
+      final response = await dio.get(ApiConstants.groupHistory);
+
+      print('📦 Response status: ${response.statusCode}');
+      print('📦 Response data type: ${response.data.runtimeType}');
+      print('📦 Response data: ${response.data}');
+
+      if (response.statusCode == 200 && response.data != null) {
+        if (response.data is! List) {
+          print('❌ Expected List but got ${response.data.runtimeType}');
+          return [];
+        }
+
+        final List<dynamic> data = response.data as List<dynamic>;
+        print('📊 Processing ${data.length} history items');
+
+        final List<GroupHistoryItem> items = [];
+        for (var i = 0; i < data.length; i++) {
+          try {
+            final item = GroupHistoryItem.fromJson(data[i] as Map<String, dynamic>);
+            items.add(item);
+          } catch (e) {
+            print('❌ Error parsing item $i: $e');
+            print('Item data: ${data[i]}');
+            // Continue with other items instead of failing completely
+          }
+        }
+
+        return items;
+      } else {
+        return [];
+      }
+    } on DioException catch (e) {
+      print('❌ DioException in getGroupHistory: ${e.type}');
+      print('❌ Status code: ${e.response?.statusCode}');
+      print('❌ Response data: ${e.response?.data}');
+
+      if (e.response?.statusCode == 404) {
+        return [];
+      }
+
+      throw ServerException('Chyba při načítání historie skupin');
+    } catch (e, stackTrace) {
+      print('❌ Error in getGroupHistory: $e');
+      print('❌ Stack trace: $stackTrace');
+      throw ServerException('Neočekávaná chyba při načítání historie: $e');
     }
   }
 }

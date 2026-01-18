@@ -13,4 +13,9 @@ class GroupRepositoryImpl implements GroupRepository {
   Future<GetGroupResponse> getCurrentGroup() async {
     return await remoteDataSource.getCurrentGroup();
   }
+
+  @override
+  Future<List<GroupHistoryItem>> getGroupHistory() async {
+    return await remoteDataSource.getGroupHistory();
+  }
 }
