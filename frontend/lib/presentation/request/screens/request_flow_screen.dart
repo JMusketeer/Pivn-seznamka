@@ -8,7 +8,7 @@ import '../../../core/di/injection.dart';
 import '../../widgets/animated_wave.dart';
 
 class RequestFlowScreen extends StatefulWidget {
-  final Request? existingRequest; // For editing existing request
+  final Request? existingRequest;
 
   const RequestFlowScreen({super.key, this.existingRequest});
 
@@ -16,25 +16,28 @@ class RequestFlowScreen extends StatefulWidget {
   State<RequestFlowScreen> createState() => _RequestFlowScreenState();
 }
 
-class _RequestFlowScreenState extends State<RequestFlowScreen> {
+class _RequestFlowScreenState extends State<RequestFlowScreen>
+    with SingleTickerProviderStateMixin {
   int _currentStep = 0;
   int? _selectedBeerAmount;
   int? _selectedLocationId;
   String? _selectedLocationName;
   int? _selectedPeopleCount;
   bool _sameGender = false;
-  bool _isCzechLanguage =
-      true; // true = Czech (ID 1), false = World/English (ID 2)
+  bool _isCzechLanguage = true;
   List<Location> _locations = [];
   bool _locationsLoaded = false;
 
-  // Wave animation key - changes to trigger new animation
-  int _waveAnimationKey = 0;
+  // Wave fill level - increases with each step (0.0 to 1.0)
+  double _waveLevel = 0.0;
+  bool _animateWave = false;
+
+  // Wave levels for each step (glass filling up effect)
+  static const List<double> _stepWaveLevels = [0.25, 0.45, 0.65, 0.90];
 
   @override
   void initState() {
     super.initState();
-    // If editing, pre-fill form with existing request data
     if (widget.existingRequest != null) {
       final request = widget.existingRequest!;
       _selectedBeerAmount = request.numOfBeers;
@@ -44,17 +47,28 @@ class _RequestFlowScreenState extends State<RequestFlowScreen> {
       _sameGender = request.sameGender ?? false;
       _isCzechLanguage = request.idPreferredLanguage == 1;
     }
+    // Initial wave animation on screen load
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _animateToStep(0);
+    });
+  }
+
+  void _animateToStep(int step) {
+    final targetLevel =
+        _stepWaveLevels[step.clamp(0, _stepWaveLevels.length - 1)];
+    setState(() {
+      _animateWave = true;
+      _waveLevel = targetLevel;
+    });
   }
 
   void _onBeerAmountSelected(int amount) {
     setState(() {
       _selectedBeerAmount = amount;
-      _waveAnimationKey++;
     });
-    Future.delayed(const Duration(milliseconds: 300), () {
-      setState(() {
-        _currentStep = 1;
-      });
+    Future.delayed(const Duration(milliseconds: 200), () {
+      _animateToStep(1);
+      setState(() => _currentStep = 1);
     });
   }
 
@@ -62,32 +76,28 @@ class _RequestFlowScreenState extends State<RequestFlowScreen> {
     setState(() {
       _selectedLocationId = locationId;
       _selectedLocationName = locationName;
-      _waveAnimationKey++;
     });
-    Future.delayed(const Duration(milliseconds: 300), () {
-      setState(() {
-        _currentStep = 2;
-      });
+    Future.delayed(const Duration(milliseconds: 200), () {
+      _animateToStep(2);
+      setState(() => _currentStep = 2);
     });
   }
 
   void _onPeopleCountSelected(int count) {
     setState(() {
       _selectedPeopleCount = count;
-      _waveAnimationKey++;
     });
-    Future.delayed(const Duration(milliseconds: 300), () {
-      setState(() {
-        _currentStep = 3;
-      });
+    Future.delayed(const Duration(milliseconds: 200), () {
+      _animateToStep(3);
+      setState(() => _currentStep = 3);
     });
   }
 
   void _onSkip() {
-    // Skip to next step with default value
     switch (_currentStep) {
       case 0:
-        _selectedBeerAmount ??= 2; // Default: 1-2 beers
+        _selectedBeerAmount ??= 2;
+        _animateToStep(1);
         setState(() => _currentStep = 1);
         break;
       case 1:
@@ -95,12 +105,24 @@ class _RequestFlowScreenState extends State<RequestFlowScreen> {
           _selectedLocationId ??= _locations[0].id;
           _selectedLocationName ??= _locations[0].name;
         }
+        _animateToStep(2);
         setState(() => _currentStep = 2);
         break;
       case 2:
         _selectedPeopleCount ??= 1;
+        _animateToStep(3);
         setState(() => _currentStep = 3);
         break;
+    }
+  }
+
+  void _goBack() {
+    if (_currentStep > 0) {
+      final newStep = _currentStep - 1;
+      _animateToStep(newStep);
+      setState(() => _currentStep = newStep);
+    } else {
+      Navigator.of(context).pop();
     }
   }
 
@@ -120,7 +142,6 @@ class _RequestFlowScreenState extends State<RequestFlowScreen> {
     final isEditing = widget.existingRequest != null;
 
     if (isEditing) {
-      // Update existing request
       final updateRequest = UpdateRequestRequest(
         numOfBeers: _selectedBeerAmount!,
         idLocation: _selectedLocationId!,
@@ -130,7 +151,6 @@ class _RequestFlowScreenState extends State<RequestFlowScreen> {
       );
       context.read<RequestBloc>().add(UpdateRequestRequested(updateRequest));
     } else {
-      // Create new request
       final request = CreateRequestRequest(
         numOfBeers: _selectedBeerAmount!,
         idLocation: _selectedLocationId!,
@@ -190,12 +210,77 @@ class _RequestFlowScreenState extends State<RequestFlowScreen> {
               if (state is RequestLoading) {
                 return const Center(child: CircularProgressIndicator());
               }
-
-              return _buildStepContent(context, state);
+              return _buildScreenWithWave(context, state);
             },
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildScreenWithWave(BuildContext context, RequestState state) {
+    final screenHeight = MediaQuery.of(context).size.height;
+
+    return Stack(
+      children: [
+        // Main content
+        _buildStepContent(context, state),
+
+        // Persistent animated wave at the bottom
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 600),
+            curve: Curves.easeInOut,
+            height: screenHeight * _waveLevel,
+            child: AnimatedWave(
+              key: ValueKey('persistent_wave_$_currentStep'),
+              height: screenHeight * _waveLevel,
+              amplitude: 25,
+              animate: _animateWave,
+              startOffset: 0.0,
+              endOffset: 0.3,
+              duration: const Duration(milliseconds: 600),
+            ),
+          ),
+        ),
+
+        // Skip button (only for steps 0-2)
+        if (_currentStep < 3)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 40,
+            child: SafeArea(
+              child: Center(
+                child: GestureDetector(
+                  onTap: _onSkip,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Přeskočit',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          color: Theme.of(context).colorScheme.tertiary,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.chevron_right,
+                        size: 28,
+                        color: Theme.of(context).colorScheme.tertiary,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -214,149 +299,57 @@ class _RequestFlowScreenState extends State<RequestFlowScreen> {
     }
   }
 
+  // ===== STEP 0: Beer Amount =====
   Widget _buildBeerAmountStep() {
     final screenHeight = MediaQuery.of(context).size.height;
 
-    return Stack(
-      children: [
-        // Main content
-        SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Back button and title
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Back button
-                    GestureDetector(
-                      onTap: () => Navigator.of(context).pop(),
-                      child: Container(
-                        width: 48,
-                        height: 48,
-                        alignment: Alignment.center,
-                        child: Icon(
-                          Icons.chevron_left,
-                          size: 32,
-                          color: Theme.of(context).colorScheme.tertiary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    // Title
-                    Expanded(
-                      child: Text(
-                        'Kolik toho\ndneska vypiješ?',
-                        style: TextStyle(
-                          fontSize: 32,
-                          fontWeight: FontWeight.bold,
-                          color: Theme.of(context).colorScheme.tertiary,
-                          height: 1.1,
-                        ),
-                      ),
-                    ),
-                  ],
+    return SafeArea(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildHeader('Kolik toho\ndneska vypiješ?'),
+          Expanded(
+            child: Stack(
+              children: [
+                // 6+ bubble (top left)
+                Positioned(
+                  left: 24,
+                  top: screenHeight * 0.05,
+                  child: _buildBeerBubble(
+                    label: '6+',
+                    value: 6,
+                    size: 150,
+                    isSelected: _selectedBeerAmount == 6,
+                  ),
                 ),
-              ),
-
-              // Scattered bubbles area
-              Expanded(
-                child: Stack(
-                  children: [
-                    // 6+ bubble (top left area)
-                    Positioned(
-                      left: 24,
-                      top: screenHeight * 0.08,
-                      child: _buildBeerBubble(
-                        label: '6+',
-                        value: 6,
-                        size: 160,
-                        isSelected: _selectedBeerAmount == 6,
-                      ),
-                    ),
-
-                    // 3-5 bubble (right side, middle)
-                    Positioned(
-                      right: 24,
-                      top: screenHeight * 0.22,
-                      child: _buildBeerBubble(
-                        label: '3-5',
-                        value: 4,
-                        size: 140,
-                        isSelected: _selectedBeerAmount == 4,
-                      ),
-                    ),
-
-                    // 1-2 bubble (bottom left, partially in wave)
-                    Positioned(
-                      left: 32,
-                      bottom: screenHeight * 0.18,
-                      child: _buildBeerBubble(
-                        label: '1-2',
-                        value: 2,
-                        size: 130,
-                        isSelected: _selectedBeerAmount == 2,
-                        isHighlighted: true,
-                      ),
-                    ),
-                  ],
+                // 3-5 bubble (right side)
+                Positioned(
+                  right: 24,
+                  top: screenHeight * 0.18,
+                  child: _buildBeerBubble(
+                    label: '3-5',
+                    value: 4,
+                    size: 130,
+                    isSelected: _selectedBeerAmount == 4,
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ),
-
-        // Wave at the bottom
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: AnimatedWave(
-            key: ValueKey('wave_step0_$_waveAnimationKey'),
-            height: screenHeight * 0.35,
-            amplitude: 30,
-            animate: true,
-            startOffset: 0.0,
-            endOffset: 0.4,
-            duration: const Duration(milliseconds: 600),
-          ),
-        ),
-
-        // Skip button at the very bottom
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 40,
-          child: SafeArea(
-            child: Center(
-              child: GestureDetector(
-                onTap: _onSkip,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Přeskočit',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.tertiary,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Icon(
-                      Icons.chevron_right,
-                      size: 28,
-                      color: Theme.of(context).colorScheme.tertiary,
-                    ),
-                  ],
+                // 1-2 bubble (bottom left)
+                Positioned(
+                  left: 32,
+                  top: screenHeight * 0.32,
+                  child: _buildBeerBubble(
+                    label: '1-2',
+                    value: 2,
+                    size: 120,
+                    isSelected: _selectedBeerAmount == 2,
+                    isHighlighted: true,
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -378,13 +371,13 @@ class _RequestFlowScreenState extends State<RequestFlowScreen> {
           shape: BoxShape.circle,
           color: isHighlighted
               ? colorScheme.primaryContainer.withAlpha(230)
-              : colorScheme.surface.withAlpha(240),
+              : colorScheme.surface.withAlpha(245),
           border: isSelected
               ? Border.all(color: colorScheme.primary, width: 4)
               : null,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withAlpha(20),
+              color: Colors.black.withAlpha(15),
               blurRadius: 20,
               offset: const Offset(0, 8),
             ),
@@ -396,7 +389,7 @@ class _RequestFlowScreenState extends State<RequestFlowScreen> {
             Text(
               label,
               style: TextStyle(
-                fontSize: size * 0.22,
+                fontSize: size * 0.2,
                 fontWeight: FontWeight.bold,
                 color: colorScheme.tertiary,
               ),
@@ -404,8 +397,8 @@ class _RequestFlowScreenState extends State<RequestFlowScreen> {
             const SizedBox(width: 4),
             Image.asset(
               'assets/images/beer_icon.png',
-              width: size * 0.25,
-              height: size * 0.25,
+              width: size * 0.22,
+              height: size * 0.22,
               color: isHighlighted ? const Color(0xFFE8891A) : null,
             ),
           ],
@@ -414,6 +407,7 @@ class _RequestFlowScreenState extends State<RequestFlowScreen> {
     );
   }
 
+  // ===== STEP 1: Location =====
   Widget _buildLocationStep(RequestState state) {
     if (!_locationsLoaded) {
       return const Center(
@@ -434,116 +428,43 @@ class _RequestFlowScreenState extends State<RequestFlowScreen> {
 
     final screenHeight = MediaQuery.of(context).size.height;
 
-    return Stack(
-      children: [
-        SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    GestureDetector(
-                      onTap: () => setState(() => _currentStep = 0),
-                      child: Container(
-                        width: 48,
-                        height: 48,
-                        alignment: Alignment.center,
-                        child: Icon(
-                          Icons.chevron_left,
-                          size: 32,
-                          color: Theme.of(context).colorScheme.tertiary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Kde chceš\npít?',
-                        style: TextStyle(
-                          fontSize: 32,
-                          fontWeight: FontWeight.bold,
-                          color: Theme.of(context).colorScheme.tertiary,
-                          height: 1.1,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: Center(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      _buildLocationBubble(
-                        label: _locations[0].name ?? 'Lokace 1',
-                        locationId: _locations[0].id,
-                        locationName: _locations[0].name ?? 'Lokace 1',
-                        isSelected: _selectedLocationId == _locations[0].id,
-                      ),
-                      const SizedBox(width: 24),
-                      _buildLocationBubble(
-                        label: _locations[1].name ?? 'Lokace 2',
-                        locationId: _locations[1].id,
-                        locationName: _locations[1].name ?? 'Lokace 2',
-                        isSelected: _selectedLocationId == _locations[1].id,
-                      ),
-                    ],
+    return SafeArea(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildHeader('Kde dnes\nplánuješ pít?'),
+          Expanded(
+            child: Stack(
+              children: [
+                // First location (top right - e.g., Žižkov)
+                Positioned(
+                  right: 40,
+                  top: screenHeight * 0.05,
+                  child: _buildLocationBubble(
+                    label: _locations[0].name ?? 'Lokace 1',
+                    locationId: _locations[0].id,
+                    locationName: _locations[0].name ?? 'Lokace 1',
+                    isSelected: _selectedLocationId == _locations[0].id,
+                    icon: Icons.apartment_rounded,
                   ),
                 ),
-              ),
-            ],
-          ),
-        ),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: AnimatedWave(
-            key: ValueKey('wave_step1_$_waveAnimationKey'),
-            height: screenHeight * 0.35,
-            amplitude: 30,
-            animate: true,
-            startOffset: 0.0,
-            endOffset: 0.4,
-            duration: const Duration(milliseconds: 600),
-          ),
-        ),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 40,
-          child: SafeArea(
-            child: Center(
-              child: GestureDetector(
-                onTap: _onSkip,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Přeskočit',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.tertiary,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Icon(
-                      Icons.chevron_right,
-                      size: 28,
-                      color: Theme.of(context).colorScheme.tertiary,
-                    ),
-                  ],
+                // Second location (bottom left - e.g., Jižní Město)
+                Positioned(
+                  left: 40,
+                  top: screenHeight * 0.22,
+                  child: _buildLocationBubble(
+                    label: _locations[1].name ?? 'Lokace 2',
+                    locationId: _locations[1].id,
+                    locationName: _locations[1].name ?? 'Lokace 2',
+                    isSelected: _selectedLocationId == _locations[1].id,
+                    icon: Icons.location_city_rounded,
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -552,171 +473,100 @@ class _RequestFlowScreenState extends State<RequestFlowScreen> {
     required int locationId,
     required String locationName,
     required bool isSelected,
+    required IconData icon,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
 
     return GestureDetector(
       onTap: () => _onLocationSelected(locationId, locationName),
       child: Container(
-        width: 140,
-        height: 140,
+        width: 150,
+        height: 150,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: colorScheme.surface.withAlpha(240),
+          color: colorScheme.surface.withAlpha(245),
           border: isSelected
               ? Border.all(color: colorScheme.primary, width: 4)
               : null,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withAlpha(20),
+              color: Colors.black.withAlpha(15),
               blurRadius: 20,
               offset: const Offset(0, 8),
             ),
           ],
         ),
-        child: Center(
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: colorScheme.tertiary,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 40, color: colorScheme.tertiary),
+            const SizedBox(height: 8),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: colorScheme.tertiary,
+              ),
+              textAlign: TextAlign.center,
             ),
-            textAlign: TextAlign.center,
-          ),
+          ],
         ),
       ),
     );
   }
 
+  // ===== STEP 2: People Count =====
   Widget _buildPeopleCountStep() {
     final screenHeight = MediaQuery.of(context).size.height;
 
-    return Stack(
-      children: [
-        SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    GestureDetector(
-                      onTap: () => setState(() => _currentStep = 1),
-                      child: Container(
-                        width: 48,
-                        height: 48,
-                        alignment: Alignment.center,
-                        child: Icon(
-                          Icons.chevron_left,
-                          size: 32,
-                          color: Theme.of(context).colorScheme.tertiary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Kolik lidí\nv cílové skupině?',
-                        style: TextStyle(
-                          fontSize: 32,
-                          fontWeight: FontWeight.bold,
-                          color: Theme.of(context).colorScheme.tertiary,
-                          height: 1.1,
-                        ),
-                      ),
-                    ),
-                  ],
+    return SafeArea(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildHeader('Kolik lidí\nv cílové skupině?'),
+          Expanded(
+            child: Stack(
+              children: [
+                // 3+ bubble (top left)
+                Positioned(
+                  left: 24,
+                  top: screenHeight * 0.05,
+                  child: _buildPeopleCountBubble(
+                    label: '3+',
+                    value: 3,
+                    size: 150,
+                    isSelected: _selectedPeopleCount == 3,
+                  ),
                 ),
-              ),
-              Expanded(
-                child: Stack(
-                  children: [
-                    Positioned(
-                      left: 24,
-                      top: screenHeight * 0.08,
-                      child: _buildPeopleCountBubble(
-                        label: '3+',
-                        value: 3,
-                        size: 160,
-                        isSelected: _selectedPeopleCount == 3,
-                      ),
-                    ),
-                    Positioned(
-                      right: 24,
-                      top: screenHeight * 0.22,
-                      child: _buildPeopleCountBubble(
-                        label: '2',
-                        value: 2,
-                        size: 140,
-                        isSelected: _selectedPeopleCount == 2,
-                      ),
-                    ),
-                    Positioned(
-                      left: 32,
-                      bottom: screenHeight * 0.18,
-                      child: _buildPeopleCountBubble(
-                        label: '1',
-                        value: 1,
-                        size: 130,
-                        isSelected: _selectedPeopleCount == 1,
-                        isHighlighted: true,
-                      ),
-                    ),
-                  ],
+                // 2 bubble (right side)
+                Positioned(
+                  right: 24,
+                  top: screenHeight * 0.18,
+                  child: _buildPeopleCountBubble(
+                    label: '2',
+                    value: 2,
+                    size: 130,
+                    isSelected: _selectedPeopleCount == 2,
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: AnimatedWave(
-            key: ValueKey('wave_step2_$_waveAnimationKey'),
-            height: screenHeight * 0.35,
-            amplitude: 30,
-            animate: true,
-            startOffset: 0.0,
-            endOffset: 0.4,
-            duration: const Duration(milliseconds: 600),
-          ),
-        ),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 40,
-          child: SafeArea(
-            child: Center(
-              child: GestureDetector(
-                onTap: _onSkip,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Přeskočit',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.tertiary,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Icon(
-                      Icons.chevron_right,
-                      size: 28,
-                      color: Theme.of(context).colorScheme.tertiary,
-                    ),
-                  ],
+                // 1 bubble (bottom left)
+                Positioned(
+                  left: 32,
+                  top: screenHeight * 0.32,
+                  child: _buildPeopleCountBubble(
+                    label: '1',
+                    value: 1,
+                    size: 120,
+                    isSelected: _selectedPeopleCount == 1,
+                    isHighlighted: true,
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -738,13 +588,13 @@ class _RequestFlowScreenState extends State<RequestFlowScreen> {
           shape: BoxShape.circle,
           color: isHighlighted
               ? colorScheme.primaryContainer.withAlpha(230)
-              : colorScheme.surface.withAlpha(240),
+              : colorScheme.surface.withAlpha(245),
           border: isSelected
               ? Border.all(color: colorScheme.primary, width: 4)
               : null,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withAlpha(20),
+              color: Colors.black.withAlpha(15),
               blurRadius: 20,
               offset: const Offset(0, 8),
             ),
@@ -756,7 +606,7 @@ class _RequestFlowScreenState extends State<RequestFlowScreen> {
             Text(
               label,
               style: TextStyle(
-                fontSize: size * 0.25,
+                fontSize: size * 0.22,
                 fontWeight: FontWeight.bold,
                 color: colorScheme.tertiary,
               ),
@@ -764,7 +614,7 @@ class _RequestFlowScreenState extends State<RequestFlowScreen> {
             const SizedBox(width: 8),
             Icon(
               Icons.people_rounded,
-              size: size * 0.25,
+              size: size * 0.22,
               color: isHighlighted
                   ? const Color(0xFFE8891A)
                   : colorScheme.tertiary,
@@ -775,94 +625,176 @@ class _RequestFlowScreenState extends State<RequestFlowScreen> {
     );
   }
 
+  // ===== STEP 3: Review (Tvá skupina) =====
   Widget _buildReviewStep(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: SafeArea(
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            _buildHeader('Tvá skupina'),
+            const SizedBox(height: 16),
+
+            // Selected options display
             Row(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                GestureDetector(
-                  onTap: () => setState(() => _currentStep = 2),
-                  child: Container(
-                    width: 48,
-                    height: 48,
-                    alignment: Alignment.center,
-                    child: Icon(
-                      Icons.chevron_left,
-                      size: 32,
-                      color: Theme.of(context).colorScheme.tertiary,
-                    ),
+                // Beer amount bubble
+                Container(
+                  width: 100,
+                  height: 100,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colorScheme.surface.withAlpha(245),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withAlpha(15),
+                        blurRadius: 15,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        _getBeerLabel(_selectedBeerAmount),
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.tertiary,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Image.asset(
+                        'assets/images/beer_icon.png',
+                        width: 24,
+                        height: 24,
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  'Shrnutí',
+                const SizedBox(width: 24),
+                // Location bubble
+                Container(
+                  width: 100,
+                  height: 100,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colorScheme.surface.withAlpha(245),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withAlpha(15),
+                        blurRadius: 15,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.apartment_rounded,
+                        size: 28,
+                        color: colorScheme.tertiary,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _selectedLocationName ?? '',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.tertiary,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 32),
+
+            // Group size section
+            Text(
+              'Velikost skupiny',
+              style: TextStyle(
+                fontSize: 16,
+                color: colorScheme.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: colorScheme.surface,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  '$_selectedPeopleCount',
                   style: TextStyle(
-                    fontSize: 32,
+                    fontSize: 24,
                     fontWeight: FontWeight.bold,
-                    color: Theme.of(context).colorScheme.tertiary,
+                    color: colorScheme.tertiary,
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 32),
-            _buildReviewItem('Počet piv', '$_selectedBeerAmount'),
-            const SizedBox(height: 16),
-            _buildReviewItem('Lokace', _selectedLocationName ?? 'Nevybráno'),
-            const SizedBox(height: 16),
-            _buildReviewItem('Počet lidí', '$_selectedPeopleCount'),
-            const SizedBox(height: 32),
-            CheckboxListTile(
-              title: const Text('Stejné pohlaví'),
-              value: _sameGender,
-              onChanged: (value) {
-                setState(() {
-                  _sameGender = value ?? false;
-                });
-              },
-              controlAffinity: ListTileControlAffinity.leading,
-            ),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('Preferovaný jazyk', style: TextStyle(fontSize: 16)),
-                Switch(
-                  value: _isCzechLanguage,
-                  onChanged: (value) {
-                    setState(() {
-                      _isCzechLanguage = value;
-                    });
-                  },
-                ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                _isCzechLanguage ? 'Čeština' : 'World',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             ),
-            const SizedBox(height: 48),
+
+            const SizedBox(height: 24),
+
+            // Toggle buttons
+            Center(
+              child: Wrap(
+                spacing: 12,
+                children: [
+                  _buildToggleChip(
+                    label: 'Stejné pohlaví',
+                    isSelected: _sameGender,
+                    onTap: () => setState(() => _sameGender = !_sameGender),
+                  ),
+                  _buildToggleChip(
+                    label: 'Stejný jazyk',
+                    isSelected: _isCzechLanguage,
+                    onTap: () =>
+                        setState(() => _isCzechLanguage = !_isCzechLanguage),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 40),
+
+            // Submit button
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: () => _onSubmit(context),
                 style: ElevatedButton.styleFrom(
+                  backgroundColor: colorScheme.primary,
+                  foregroundColor: colorScheme.onPrimary,
                   padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(30),
+                  ),
                 ),
                 child: Text(
                   widget.existingRequest != null
-                      ? 'Aktualizovat Request'
-                      : 'Vytvořit Request',
-                  style: const TextStyle(fontSize: 18),
+                      ? 'Aktualizovat'
+                      : 'Najít skupinu',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ),
@@ -872,22 +804,82 @@ class _RequestFlowScreenState extends State<RequestFlowScreen> {
     );
   }
 
-  Widget _buildReviewItem(String label, String value) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-        ),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 16,
-            color: Theme.of(context).colorScheme.primary,
+  String _getBeerLabel(int? amount) {
+    if (amount == null) return '?';
+    if (amount >= 6) return '6+';
+    if (amount >= 3) return '3-5';
+    return '1-2';
+  }
+
+  Widget _buildToggleChip({
+    required String label,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? colorScheme.primaryContainer
+              : colorScheme.surface,
+          borderRadius: BorderRadius.circular(25),
+          border: Border.all(
+            color: isSelected ? colorScheme.primary : colorScheme.outline,
+            width: 1.5,
           ),
         ),
-      ],
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: isSelected
+                ? colorScheme.primary
+                : colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ===== SHARED COMPONENTS =====
+  Widget _buildHeader(String title) {
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          GestureDetector(
+            onTap: _goBack,
+            child: Container(
+              width: 48,
+              height: 48,
+              alignment: Alignment.center,
+              child: Icon(
+                Icons.chevron_left,
+                size: 32,
+                color: Theme.of(context).colorScheme.tertiary,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              title,
+              style: TextStyle(
+                fontSize: 32,
+                fontWeight: FontWeight.bold,
+                color: Theme.of(context).colorScheme.tertiary,
+                height: 1.1,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
