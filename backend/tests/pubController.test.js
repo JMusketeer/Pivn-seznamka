@@ -26,12 +26,18 @@ jest.unstable_mockModule('../lib/prisma.js', () => ({
       findUnique: jest.fn(),
       update: jest.fn(),
     },
+    pubVote: {
+      create: jest.fn(),
+      findUnique: jest.fn(),
+      update: jest.fn(),
+    },
     request: {
       findFirst: jest.fn(),
     },
     group: {
       findUnique: jest.fn(),
     },
+    $transaction: jest.fn(),
   },
 }));
 
@@ -41,7 +47,9 @@ const { default: express } = await import('express');
 const {
   addPub,
   getPubs,
-  votePub
+  votePub,
+  getMyVote,
+  changeVote
 } = await import('../controllers/pubController.js');
 const { prisma } = await import('../lib/prisma.js');
 const { default: jwt } = await import('jsonwebtoken');
@@ -72,6 +80,8 @@ const mockAuthMiddleware = (req, res, next) => {
 app.post('/api/pub/add', mockAuthMiddleware, addPub);
 app.get('/api/pub/get', mockAuthMiddleware, getPubs);
 app.post('/api/pub/vote', mockAuthMiddleware, votePub);
+app.get('/api/pub/my-vote', mockAuthMiddleware, getMyVote);
+app.put('/api/pub/change-vote', mockAuthMiddleware, changeVote);
 
 // Helper pro mockování času pomocí jest fake timers
 const mockDate = (dateString) => {
@@ -635,12 +645,23 @@ describe('pubController - votePub()', () => {
 
       prisma.pub.findUnique.mockResolvedValue(mockPub);
 
+      // Uživatel ještě nehlasoval
+      prisma.pubVote.findUnique.mockResolvedValue(null);
+
+      const mockNewVote = {
+        id: 1,
+        idPub: 1,
+        idGroup: 1,
+        voterUser: 'test@vse.cz',
+      };
+
       const mockUpdatedPub = {
         ...mockPub,
         votes: 4,
       };
 
-      prisma.pub.update.mockResolvedValue(mockUpdatedPub);
+      // Mock transakce
+      prisma.$transaction.mockResolvedValue([mockNewVote, mockUpdatedPub]);
 
       // Act
       const response = await request(app)
@@ -652,11 +673,18 @@ describe('pubController - votePub()', () => {
       expect(response.status).toBe(200);
       expect(response.body.message).toBe('Hlas byl úspěšně přidán.');
       expect(response.body.pub.votes).toBe(4);
-      expect(prisma.pub.update).toHaveBeenCalledWith({
-        where: { id: 1 },
-        data: { votes: 4 },
-        include: { group: true },
+      expect(prisma.pubVote.findUnique).toHaveBeenCalledWith({
+        where: {
+          voterUser_idGroup: {
+            voterUser: 'test@vse.cz',
+            idGroup: 1,
+          },
+        },
+        include: {
+          pub: true,
+        },
       });
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     });
 
     it('měl by správně zpracovat null hodnotu v votes', async () => {
@@ -680,13 +708,21 @@ describe('pubController - votePub()', () => {
       };
 
       prisma.pub.findUnique.mockResolvedValue(mockPub);
+      prisma.pubVote.findUnique.mockResolvedValue(null);
+
+      const mockNewVote = {
+        id: 1,
+        idPub: 1,
+        idGroup: 1,
+        voterUser: 'test@vse.cz',
+      };
 
       const mockUpdatedPub = {
         ...mockPub,
         votes: 1,
       };
 
-      prisma.pub.update.mockResolvedValue(mockUpdatedPub);
+      prisma.$transaction.mockResolvedValue([mockNewVote, mockUpdatedPub]);
 
       // Act
       const response = await request(app)
@@ -697,11 +733,51 @@ describe('pubController - votePub()', () => {
       // Assert
       expect(response.status).toBe(200);
       expect(response.body.pub.votes).toBe(1);
-      expect(prisma.pub.update).toHaveBeenCalledWith({
-        where: { id: 1 },
-        data: { votes: 1 },
-        include: { group: true },
-      });
+    });
+
+    it('měl by zamítnout duplicitní hlasování', async () => {
+      // Arrange
+      const voteData = { idPub: 1 };
+
+      const mockUserRequest = {
+        emailUser: 'test@vse.cz',
+        idGroup: 1,
+        date: new Date('2024-01-15T00:00:00.000Z'),
+      };
+
+      prisma.request.findFirst.mockResolvedValue(mockUserRequest);
+
+      const mockPub = {
+        id: 1,
+        name: 'U Fleku',
+        idGroup: 1,
+        votes: 5,
+        group: { id: 1 },
+      };
+
+      prisma.pub.findUnique.mockResolvedValue(mockPub);
+
+      // Uživatel už hlasoval
+      const existingVote = {
+        id: 1,
+        idPub: 1,
+        idGroup: 1,
+        voterUser: 'test@vse.cz',
+        pub: { id: 1, name: 'U Fleku' },
+      };
+
+      prisma.pubVote.findUnique.mockResolvedValue(existingVote);
+
+      // Act
+      const response = await request(app)
+        .post('/api/pub/vote')
+        .set('Authorization', `Bearer ${validToken}`)
+        .send(voteData);
+
+      // Assert
+      expect(response.status).toBe(400);
+      expect(response.body.error).toContain('Již jste hlasovali pro hospodu "U Fleku"');
+      expect(prisma.$transaction).not.toHaveBeenCalled();
     });
   });
 
@@ -874,7 +950,8 @@ describe('pubController - votePub()', () => {
         group: { id: 1 },
       });
 
-      prisma.pub.update.mockRejectedValue(new Error('Database error'));
+      prisma.pubVote.findUnique.mockResolvedValue(null);
+      prisma.$transaction.mockRejectedValue(new Error('Database error'));
 
       // Act
       const response = await request(app)
@@ -905,9 +982,11 @@ describe('pubController - votePub()', () => {
         group: { id: 1 },
       });
 
+      prisma.pubVote.findUnique.mockResolvedValue(null);
+
       const prismaError = new Error('Record not found');
       prismaError.code = 'P2025';
-      prisma.pub.update.mockRejectedValue(prismaError);
+      prisma.$transaction.mockRejectedValue(prismaError);
 
       // Act
       const response = await request(app)
@@ -918,6 +997,41 @@ describe('pubController - votePub()', () => {
       // Assert
       expect(response.status).toBe(404);
       expect(response.body.error).toBe('Hospoda nenalezena.');
+    });
+
+    it('měl by vrátit 400 při Prisma unique constraint violation', async () => {
+      // Arrange
+      const voteData = { idPub: 1 };
+
+      prisma.request.findFirst.mockResolvedValue({
+        emailUser: 'test@vse.cz',
+        idGroup: 1,
+        date: new Date('2024-01-15T00:00:00.000Z'),
+      });
+
+      prisma.pub.findUnique.mockResolvedValue({
+        id: 1,
+        name: 'U Fleku',
+        idGroup: 1,
+        votes: 3,
+        group: { id: 1 },
+      });
+
+      prisma.pubVote.findUnique.mockResolvedValue(null);
+
+      const prismaError = new Error('Unique constraint violation');
+      prismaError.code = 'P2002';
+      prisma.$transaction.mockRejectedValue(prismaError);
+
+      // Act
+      const response = await request(app)
+        .post('/api/pub/vote')
+        .set('Authorization', `Bearer ${validToken}`)
+        .send(voteData);
+
+      // Assert
+      expect(response.status).toBe(400);
+      expect(response.body.error).toBe('Již jste hlasovali ve své skupině.');
     });
   });
 });

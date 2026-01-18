@@ -21,9 +21,10 @@ model User {
   idGender  Int?     @map("id_gender") @db.SmallInt
   verified  Boolean?
 
-  gender        Gender?    @relation(fields: [idGender], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  requests      Request[]  @relation("UserRequests")
+  gender        Gender?     @relation(fields: [idGender], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  requests      Request[]   @relation("UserRequests")
   loginCodes    LoginCode[] @relation("UserLoginCodes")
+  pubVotes      PubVote[]
 
   @@map("user")
 }
@@ -63,6 +64,7 @@ model Group {
 
   location Location? @relation(fields: [idLocation], references: [id], onDelete: SetNull, onUpdate: Cascade)
   pubs     Pub[]
+  pubVotes PubVote[]
   requests Request[]
   reports  Report[]
 
@@ -75,7 +77,8 @@ model Pub {
   idGroup Int?    @map("id_group")
   votes   Int?    @db.SmallInt
 
-  group Group? @relation(fields: [idGroup], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  group    Group?    @relation(fields: [idGroup], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  pubVotes PubVote[]
 
   @@map("pub")
 }
@@ -138,4 +141,20 @@ model LoginCode {
 
   @@index([email, used])
   @@map("login_code")
+}
+
+// Model pro trackování hlasů pro hospody
+// Jeden uživatel může mít maximálně 1 hlas na skupinu
+model PubVote {
+  id        Int    @id @default(autoincrement())
+  idPub     Int    @map("id_pub")
+  idGroup   Int    @map("id_group")
+  voterUser String @map("voter_user") @db.VarChar(100)
+
+  pub   Pub   @relation(fields: [idPub], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  group Group @relation(fields: [idGroup], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  user  User  @relation(fields: [voterUser], references: [email], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([voterUser, idGroup])
+  @@map("pub_vote")
 }

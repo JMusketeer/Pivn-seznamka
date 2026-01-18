@@ -6,23 +6,13 @@ import referenceRoutes from './routes/referenceRoutes.js'; // Importujeme refere
 import reportRoutes from './routes/reportRoutes.js'; // Importujeme report router
 import groupRoutes from './routes/groupRoutes.js'; // Importujeme group router
 import dotenv from 'dotenv';
+import { getPragueToday } from './utils/dateUtils.js';
+import cron from 'node-cron';
+import { runMatching } from './services/matchingService.js';
+import { REQUEST_DEADLINE_HOUR, REQUEST_DEADLINE_MINUTE } from './systemVariables.js';
 
 // Načte proměnné z .env souboru do process.env
 dotenv.config();
-const getPragueToday = () => {
-  const now = new Date();
-  const formatter = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Europe/Prague',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  });
-  const parts = formatter.formatToParts(now);
-  const year = parts.find(p => p.type === 'year').value;
-  const month = parts.find(p => p.type === 'month').value;
-  const day = parts.find(p => p.type === 'day').value;
-  return new Date(`${year}-${month}-${day}T00:00:00.000Z`);
-};
 
 // 1. Inicializace
 const app = express();
@@ -53,6 +43,26 @@ app.use('/api/reference', referenceRoutes);
 app.use('/api/report', reportRoutes);
 // Všechny routy definované v groupRoutes budou mít prefix /api/group
 app.use('/api/group', groupRoutes);
+
+// --- CRON JOBS (Automatické úlohy) ---
+// Nastavení automatického párování na čas deadline requestů (např. 17:00)
+// Formát cronu: minuta hodina den měsíc den-v-týdnu
+const cronSchedule = `${REQUEST_DEADLINE_MINUTE} ${REQUEST_DEADLINE_HOUR} * * *`;
+
+cron.schedule(cronSchedule, async () => {
+  console.log(`[CRON] Spouštím automatické párování (${new Date().toISOString()})...`);
+  try {
+    await runMatching();
+    console.log('[CRON] Automatické párování dokončeno.');
+  } catch (error) {
+    console.error('[CRON] Chyba při automatickém párování:', error);
+  }
+}, {
+  scheduled: true,
+  timezone: "Europe/Prague" // Důležité: Spouštět podle českého času, ne podle času serveru (UTC)
+});
+
+console.log(`Plánovač párování nastaven na ${REQUEST_DEADLINE_HOUR}:${REQUEST_DEADLINE_MINUTE.toString().padStart(2, '0')} (Europe/Prague)`);
 
 // 4. Spuštění serveru
 // Nasloucháme na 0.0.0.0, aby byl server přístupný z jiných zařízení v síti
