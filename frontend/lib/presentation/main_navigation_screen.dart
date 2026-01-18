@@ -32,8 +32,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       body: IndexedStack(
         index: _currentIndex,
         children: [
+          // Index 0: Group/Placeholder (left icon)
           const PlaceholderScreen(),
+          // Index 1: Home (center - beer icon)
           const HomeScreen(),
+          // Index 2: Profile (right icon)
           BlocProvider.value(
             value: context.read<AuthBloc>(),
             child: BlocProvider(
@@ -54,39 +57,73 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
     return Container(
       margin: const EdgeInsets.only(left: 24, right: 24, bottom: 32),
-      height: 64,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(32),
-        color: colorScheme.primaryContainer.withAlpha(242),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(25),
-            blurRadius: 20,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      height: 70,
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
         children: [
-          _buildNavItem(
-            context,
-            index: 0,
-            icon: Icons.view_list_rounded,
-            label: 'Requests',
+          // Main navbar background - elongated pill
+          Container(
+            height: 60,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(30),
+              color: colorScheme.secondaryContainer,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withAlpha(40),
+                  blurRadius: 15,
+                  offset: const Offset(0, 5),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                // Left: Group management icon (multiple people)
+                _buildNavItem(context, index: 0, icon: Icons.people_rounded),
+                // Center space for the elevated home button
+                const SizedBox(width: 80),
+                // Right: Profile icon (single person)
+                _buildNavItem(context, index: 2, icon: Icons.person_rounded),
+              ],
+            ),
           ),
-          _buildNavItem(
-            context,
-            index: 1,
-            icon: Icons.sports_bar_rounded,
-            label: 'Home',
-            isCenter: true,
-          ),
-          _buildNavItem(
-            context,
-            index: 2,
-            icon: Icons.person_rounded,
-            label: 'Profile',
+          // Center: Elevated Home button (beer icon)
+          Positioned(
+            top: -5,
+            child: GestureDetector(
+              onTap: () {
+                setState(() {
+                  _currentIndex = 1;
+                });
+              },
+              child: Container(
+                width: 70,
+                height: 70,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _currentIndex == 1
+                      ? colorScheme.primaryContainer
+                      : colorScheme.secondaryContainer,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withAlpha(30),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: Center(
+                  child: Icon(
+                    Icons.sports_bar_rounded,
+                    size: 32,
+                    color: _currentIndex == 1
+                        ? colorScheme.tertiary
+                        : colorScheme.tertiary.withAlpha(128),
+                  ),
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -97,8 +134,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     BuildContext context, {
     required int index,
     required IconData icon,
-    required String label,
-    bool isCenter = false,
   }) {
     final isSelected = _currentIndex == index;
     final colorScheme = Theme.of(context).colorScheme;
@@ -109,24 +144,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           _currentIndex = index;
         });
       },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeInOut,
-        padding: EdgeInsets.symmetric(
-          horizontal: isSelected ? 20 : 16,
-          vertical: 10,
-        ),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
-          color: isSelected
-              ? colorScheme.primary.withAlpha(38)
-              : Colors.transparent,
-        ),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
         child: Icon(
           icon,
-          size: isCenter ? 32 : 28,
+          size: 28,
           color: isSelected
-              ? colorScheme.secondary
+              ? colorScheme.tertiary
               : colorScheme.tertiary.withAlpha(128),
         ),
       ),

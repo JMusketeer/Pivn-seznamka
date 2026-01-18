@@ -259,7 +259,7 @@ class _HomeScreenState extends State<HomeScreen> {
           // Bottom right quote - just above navbar
           Positioned(
             right: 24,
-            bottom: screenHeight * 0.22,
+            bottom: screenHeight * 0.10,
             child: SizedBox(
               width: screenWidth * 0.50,
               child: Column(
