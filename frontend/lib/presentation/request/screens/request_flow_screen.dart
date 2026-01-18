@@ -22,11 +22,19 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
   int? _selectedBeerAmount;
   int? _selectedLocationId;
   String? _selectedLocationName;
-  int? _selectedPeopleCount;
+  int _groupSizeDisplay = 2; // Slider display value (2-6)
   bool _sameGender = false;
   bool _isCzechLanguage = true;
   List<Location> _locations = [];
   bool _locationsLoaded = false;
+
+  // Maps slider display value (2-6) to backend value (1-3)
+  // 2-3 people → 1, 4-5 people → 2, 6 people → 3
+  int _mapGroupSizeToBackend() {
+    if (_groupSizeDisplay <= 3) return 1;
+    if (_groupSizeDisplay <= 5) return 2;
+    return 3;
+  }
 
   // Wave fill level - based on current step (0.0 to 1.0)
   // Step 0: 35%, Step 1: 60%, Step 2 (Review): 85%
@@ -41,7 +49,16 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
       _selectedBeerAmount = request.numOfBeers;
       _selectedLocationId = request.idLocation;
       _selectedLocationName = request.location?.name;
-      _selectedPeopleCount = request.numOfPeople;
+      // Map backend value (1-3) back to display value (2-6)
+      if (request.numOfPeople != null) {
+        if (request.numOfPeople == 1) {
+          _groupSizeDisplay = 2;
+        } else if (request.numOfPeople == 2) {
+          _groupSizeDisplay = 4;
+        } else {
+          _groupSizeDisplay = 6;
+        }
+      }
       _sameGender = request.sameGender ?? false;
       _isCzechLanguage = request.idPreferredLanguage == 1;
     }
@@ -77,7 +94,6 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
           _selectedLocationId ??= _locations[0].id;
           _selectedLocationName ??= _locations[0].name;
         }
-        _selectedPeopleCount ??= 1; // Default people count
         setState(() => _currentStep = 2); // Go to review
         break;
     }
@@ -92,9 +108,7 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
   }
 
   void _onSubmit(BuildContext context) {
-    if (_selectedBeerAmount == null ||
-        _selectedLocationId == null ||
-        _selectedPeopleCount == null) {
+    if (_selectedBeerAmount == null || _selectedLocationId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Prosím vyplňte všechny údaje.'),
@@ -110,7 +124,7 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
       final updateRequest = UpdateRequestRequest(
         numOfBeers: _selectedBeerAmount!,
         idLocation: _selectedLocationId!,
-        numOfPeople: _selectedPeopleCount!,
+        numOfPeople: _mapGroupSizeToBackend(),
         sameGender: _sameGender,
         idPreferredLanguage: _isCzechLanguage ? 1 : 2,
       );
@@ -119,7 +133,7 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
       final request = CreateRequestRequest(
         numOfBeers: _selectedBeerAmount!,
         idLocation: _selectedLocationId!,
-        numOfPeople: _selectedPeopleCount!,
+        numOfPeople: _mapGroupSizeToBackend(),
         sameGender: _sameGender,
         idPreferredLanguage: _isCzechLanguage ? 1 : 2,
       );
@@ -600,7 +614,7 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
                         ),
                         child: Center(
                           child: Text(
-                            '${_selectedPeopleCount ?? 1}',
+                            '$_groupSizeDisplay',
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
@@ -624,13 +638,13 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
                             ),
                           ),
                           child: Slider(
-                            value: (_selectedPeopleCount ?? 1).toDouble(),
-                            min: 1,
+                            value: _groupSizeDisplay.toDouble(),
+                            min: 2,
                             max: 6,
-                            divisions: 5,
+                            divisions: 4,
                             onChanged: (value) {
                               setState(() {
-                                _selectedPeopleCount = value.round();
+                                _groupSizeDisplay = value.round();
                               });
                             },
                           ),
