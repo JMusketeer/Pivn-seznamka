@@ -19,6 +19,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     return BlocProvider(
       create: (context) {
         final bloc = Injection.requestBloc;
@@ -53,22 +55,21 @@ class _HomeScreenState extends State<HomeScreen> {
         },
         child: Scaffold(
           body: Container(
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [
-                  Color(0xFFFBB117), // Primary yellow-orange
-                  Color(0xFFF0640D), // Secondary deeper orange
-                ],
+                colors: [colorScheme.primary, colorScheme.secondary],
               ),
             ),
             child: SafeArea(
               child: BlocBuilder<RequestBloc, RequestState>(
                 builder: (context, state) {
                   if (state is RequestLoading) {
-                    return const Center(
-                      child: CircularProgressIndicator(color: Colors.white),
+                    return Center(
+                      child: CircularProgressIndicator(
+                        color: colorScheme.onPrimary,
+                      ),
                     );
                   }
 
@@ -98,6 +99,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildHomeContent(BuildContext context) {
     final screenHeight = MediaQuery.of(context).size.height;
     final screenWidth = MediaQuery.of(context).size.width;
+    final colorScheme = Theme.of(context).colorScheme;
 
     return SizedBox.expand(
       child: Stack(
@@ -108,30 +110,30 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 const SizedBox(height: 40),
                 // Header text
-                const Text(
+                Text(
                   'Klikni a pojď',
                   style: TextStyle(
                     fontSize: 28,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF2B1D1A),
+                    color: colorScheme.tertiary,
                   ),
                 ),
-                const Text(
+                Text(
                   'na',
                   style: TextStyle(
                     fontSize: 28,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF2B1D1A),
+                    color: colorScheme.tertiary,
                   ),
                 ),
                 const SizedBox(height: 8),
                 // "Piwko!" title
-                const Text(
+                Text(
                   'Piwko!',
                   style: TextStyle(
                     fontSize: 64,
                     fontWeight: FontWeight.w900,
-                    color: Color(0xFF2B1D1A),
+                    color: colorScheme.tertiary,
                     fontFamily: 'Inter',
                     letterSpacing: -2,
                   ),
@@ -144,7 +146,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
-                      color: const Color(0xFF2B1D1A).withAlpha(153),
+                      color: colorScheme.tertiary.withAlpha(153),
                     ),
                   ),
                 ],
@@ -168,7 +170,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     height: 200,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: Colors.white,
+                      color: colorScheme.primaryContainer,
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withAlpha(38),
@@ -191,7 +193,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ),
-          // Left quote - bottom left, below the button (matching Figma)
+          // Left quote - bottom left, below the button
           Positioned(
             left: 16,
             top: screenHeight * 0.60,
@@ -200,13 +202,13 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     '"Któž su boží bojovníci, ti jenž piwko pijí!"',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                       fontStyle: FontStyle.italic,
-                      color: Color(0xFF2B1D1A),
+                      color: colorScheme.tertiary,
                       height: 1.3,
                     ),
                   ),
@@ -215,7 +217,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     'Jan Hus v bitvě u Sudoměře',
                     style: TextStyle(
                       fontSize: 11,
-                      color: const Color(0xFF2B1D1A).withAlpha(178),
+                      color: colorScheme.tertiary.withAlpha(178),
                     ),
                   ),
                 ],
@@ -231,13 +233,13 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  const Text(
+                  Text(
                     '"Kdo pil zemřel, kdo nepil taky!"',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                       fontStyle: FontStyle.italic,
-                      color: Color(0xFF2B1D1A),
+                      color: colorScheme.tertiary,
                       height: 1.3,
                     ),
                     textAlign: TextAlign.right,
@@ -247,14 +249,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     'Napoleon Bonaparte',
                     style: TextStyle(
                       fontSize: 11,
-                      color: const Color(0xFF2B1D1A).withAlpha(178),
+                      color: colorScheme.tertiary.withAlpha(178),
                     ),
                   ),
                 ],
               ),
             ),
           ),
-          // Bottom right quote - just above navbar (matching Figma)
+          // Bottom right quote - just above navbar
           Positioned(
             right: 24,
             bottom: screenHeight * 0.22,
@@ -263,13 +265,13 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  const Text(
+                  Text(
                     '"Nejradši mám jedno orosené"',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                       fontStyle: FontStyle.italic,
-                      color: Color(0xFF2B1D1A),
+                      color: colorScheme.tertiary,
                       height: 1.3,
                     ),
                     textAlign: TextAlign.right,
@@ -279,7 +281,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     'Franta Pepa Jednička',
                     style: TextStyle(
                       fontSize: 11,
-                      color: const Color(0xFF2B1D1A).withAlpha(178),
+                      color: colorScheme.tertiary.withAlpha(178),
                     ),
                   ),
                 ],
@@ -292,6 +294,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildRequestDetails(BuildContext context, Request request) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     return Stack(
       children: [
         Padding(
@@ -300,21 +304,21 @@ class _HomeScreenState extends State<HomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 20),
-              const Text(
+              Text(
                 'Váš Request',
                 style: TextStyle(
                   fontSize: 32,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF2B1D1A),
+                  color: colorScheme.tertiary,
                 ),
               ),
               const SizedBox(height: 8),
               if (_deadlineTime != null)
                 Text(
                   'Deadline: $_deadlineTime',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 18,
-                    color: Color(0xFF2B1D1A),
+                    color: colorScheme.tertiary,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -323,11 +327,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.9),
+                    color: colorScheme.primaryContainer.withAlpha(230),
                     borderRadius: BorderRadius.circular(20),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.1),
+                        color: Colors.black.withAlpha(25),
                         blurRadius: 20,
                         offset: const Offset(0, 5),
                       ),
@@ -336,24 +340,32 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildDetailRow('🍺 Počet piv', '${request.numOfBeers}'),
+                      _buildDetailRow(
+                        context,
+                        '🍺 Počet piv',
+                        '${request.numOfBeers}',
+                      ),
                       const SizedBox(height: 16),
                       _buildDetailRow(
+                        context,
                         '📍 Lokace',
                         request.location?.name ?? 'Neznámá',
                       ),
                       const SizedBox(height: 16),
                       _buildDetailRow(
+                        context,
                         '👥 Počet lidí',
                         '${request.numOfPeople}',
                       ),
                       const SizedBox(height: 16),
                       _buildDetailRow(
+                        context,
                         '⚧ Stejné pohlaví',
                         request.sameGender == true ? 'Ano' : 'Ne',
                       ),
                       const SizedBox(height: 16),
                       _buildDetailRow(
+                        context,
                         '🗣️ Preferovaný jazyk',
                         request.idPreferredLanguage == 1 ? 'Čeština' : 'World',
                       ),
@@ -379,10 +391,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               icon: const Icon(Icons.edit),
                               label: const Text('Upravit'),
                               style: OutlinedButton.styleFrom(
-                                foregroundColor: const Color(0xFF2B1D1A),
-                                side: const BorderSide(
-                                  color: Color(0xFF2B1D1A),
-                                ),
+                                foregroundColor: colorScheme.tertiary,
+                                side: BorderSide(color: colorScheme.tertiary),
                                 padding: const EdgeInsets.symmetric(
                                   vertical: 12,
                                 ),
@@ -396,8 +406,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               icon: const Icon(Icons.delete),
                               label: const Text('Smazat'),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFFB40000),
-                                foregroundColor: Colors.white,
+                                backgroundColor: colorScheme.error,
+                                foregroundColor: colorScheme.onError,
                                 padding: const EdgeInsets.symmetric(
                                   vertical: 12,
                                 ),
@@ -418,24 +428,26 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildDetailRow(String label, String value) {
+  Widget _buildDetailRow(BuildContext context, String label, String value) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w500,
-            color: Color(0xFF2B1D1A),
+            color: colorScheme.tertiary,
           ),
         ),
         Text(
           value,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w600,
-            color: Color(0xFFF0640D),
+            color: colorScheme.secondary,
           ),
         ),
       ],
@@ -444,6 +456,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _showDeleteConfirmation(BuildContext context) {
     final requestBloc = context.read<RequestBloc>();
+    final colorScheme = Theme.of(context).colorScheme;
+
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -460,8 +474,8 @@ class _HomeScreenState extends State<HomeScreen> {
               requestBloc.add(DeleteRequestRequested());
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFB40000),
-              foregroundColor: Colors.white,
+              backgroundColor: colorScheme.error,
+              foregroundColor: colorScheme.onError,
             ),
             child: const Text('Smazat'),
           ),

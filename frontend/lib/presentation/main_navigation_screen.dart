@@ -45,20 +45,22 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: _buildCustomNavBar(),
+      bottomNavigationBar: _buildCustomNavBar(context),
     );
   }
 
-  Widget _buildCustomNavBar() {
+  Widget _buildCustomNavBar(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     return Container(
       margin: const EdgeInsets.only(left: 24, right: 24, bottom: 32),
       height: 64,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(32),
-        color: Colors.white.withOpacity(0.95),
+        color: colorScheme.primaryContainer.withAlpha(242),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.1),
+            color: Colors.black.withAlpha(25),
             blurRadius: 20,
             offset: const Offset(0, 5),
           ),
@@ -68,29 +70,38 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
           _buildNavItem(
+            context,
             index: 0,
             icon: Icons.view_list_rounded,
             label: 'Requests',
           ),
           _buildNavItem(
+            context,
             index: 1,
             icon: Icons.sports_bar_rounded,
             label: 'Home',
             isCenter: true,
           ),
-          _buildNavItem(index: 2, icon: Icons.person_rounded, label: 'Profile'),
+          _buildNavItem(
+            context,
+            index: 2,
+            icon: Icons.person_rounded,
+            label: 'Profile',
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildNavItem({
+  Widget _buildNavItem(
+    BuildContext context, {
     required int index,
     required IconData icon,
     required String label,
     bool isCenter = false,
   }) {
     final isSelected = _currentIndex == index;
+    final colorScheme = Theme.of(context).colorScheme;
 
     return GestureDetector(
       onTap: () {
@@ -108,15 +119,15 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(24),
           color: isSelected
-              ? const Color(0xFFFBB117).withOpacity(0.15)
+              ? colorScheme.primary.withAlpha(38)
               : Colors.transparent,
         ),
         child: Icon(
           icon,
           size: isCenter ? 32 : 28,
           color: isSelected
-              ? const Color(0xFFF0640D)
-              : const Color(0xFF2B1D1A).withOpacity(0.5),
+              ? colorScheme.secondary
+              : colorScheme.tertiary.withAlpha(128),
         ),
       ),
     );
