@@ -46,7 +46,7 @@ app.use('/api/report', reportRoutes);
 app.use('/api/group', groupRoutes);
 
 //ZUZANO!!!!!
-app.use('api/pub', pubRoutes)
+app.use('/api/pub', pubRoutes)
 
 
 // --- CRON JOBS (Automatické úlohy) ---
