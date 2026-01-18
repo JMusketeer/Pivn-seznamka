@@ -88,8 +88,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
         children: [
           // Index 0: Past Groups (left icon)
           BlocProvider(
-            create: (context) => Injection.groupHistoryBloc
-              ..add(LoadGroupHistoryRequested()),
+            create: (context) =>
+                Injection.groupHistoryBloc..add(LoadGroupHistoryRequested()),
             child: const PastGroupsScreen(),
           ),
           // Index 1: Home (center - beer icon)
@@ -169,11 +169,14 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
     final actualNavWidth = screenWidth - 48; // 24 margin on each side
 
     // Calculate icon center positions
-    // With spaceEvenly and 3 items, icons are at 1/4, 1/2, 3/4 of the width
+    // With spaceEvenly and 3 items of width 60px each:
+    // Space = (W - 3*60) / 4, icon centers are at:
+    // First: (W - 60) / 4, Second: W / 2, Third: (3W + 60) / 4
+    const double iconWidth = 60;
     final iconCenters = [
-      actualNavWidth * (1 / 4),
-      actualNavWidth * (2 / 4),
-      actualNavWidth * (3 / 4),
+      (actualNavWidth - iconWidth) / 4,
+      actualNavWidth / 2,
+      (3 * actualNavWidth + iconWidth) / 4,
     ];
 
     // Interpolate between icon centers based on animation position
