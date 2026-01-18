@@ -256,7 +256,7 @@ class _ReportDialog extends StatefulWidget {
 }
 
 class _ReportDialogState extends State<_ReportDialog> {
-  ReportReason? _selectedReason;
+  final Set<int> _selectedReasonIds = {};
 
   @override
   Widget build(BuildContext context) {
@@ -267,7 +267,7 @@ class _ReportDialogState extends State<_ReportDialog> {
         if (state is ReportSubmitted) {
           Navigator.of(context).pop();
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Report submitted successfully')),
+            const SnackBar(content: Text('Reports submitted successfully')),
           );
         } else if (state is ReportSubmitError) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -295,53 +295,95 @@ class _ReportDialogState extends State<_ReportDialog> {
           );
         }
 
-        if (state is ReportReasonsLoaded) {
+        if (state is ReportDataLoaded || state is ReportSubmitting || state is ReportSubmitError) {
+          final reasons = state is ReportDataLoaded
+              ? state.reasons
+              : state is ReportSubmitting
+                  ? state.reasons
+                  : (state as ReportSubmitError).reasons;
+
+          final myReports = state is ReportDataLoaded
+              ? state.myReports
+              : state is ReportSubmitting
+                  ? state.myReports
+                  : (state as ReportSubmitError).myReports;
+
+          // Find already submitted reports for this user and group
+          final submittedReasonIds = myReports
+              .where((r) => r.reportedUser == widget.userEmail && r.idGroup == widget.groupId)
+              .map((r) => r.idReportList)
+              .toSet();
+
+          final isSubmitting = state is ReportSubmitting;
+
           return AlertDialog(
             title: const Text('Report User'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Select a reason for reporting this user:'),
-                const SizedBox(height: 16),
-                ...state.reasons.map((reason) => RadioListTile<ReportReason>(
-                  title: Text(reason.name),
-                  value: reason,
-                  groupValue: _selectedReason,
-                  onChanged: (value) {
-                    setState(() {
-                      _selectedReason = value;
-                    });
-                  },
-                )),
-              ],
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Select reasons for reporting this user:'),
+                  const SizedBox(height: 16),
+                  ...reasons.map((reason) {
+                    final isAlreadySubmitted = submittedReasonIds.contains(reason.id);
+                    final isSelected = _selectedReasonIds.contains(reason.id);
+
+                    return CheckboxListTile(
+                      title: Text(reason.name),
+                      subtitle: isAlreadySubmitted
+                          ? Text(
+                              'Already reported',
+                              style: TextStyle(
+                                color: colorScheme.primary,
+                                fontSize: 12,
+                              ),
+                            )
+                          : null,
+                      value: isSelected || isAlreadySubmitted,
+                      enabled: !isAlreadySubmitted && !isSubmitting,
+                      onChanged: (value) {
+                        setState(() {
+                          if (value == true) {
+                            _selectedReasonIds.add(reason.id);
+                          } else {
+                            _selectedReasonIds.remove(reason.id);
+                          }
+                        });
+                      },
+                    );
+                  }),
+                ],
+              ),
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: isSubmitting ? null : () => Navigator.of(context).pop(),
                 child: const Text('Cancel'),
               ),
               FilledButton(
-                onPressed: _selectedReason == null || state is ReportSubmitting
+                onPressed: _selectedReasonIds.isEmpty || isSubmitting
                     ? null
                     : () {
-                        context.read<ReportBloc>().add(
-                          SubmitReportRequested(
-                            CreateReportRequest(
-                              reportedUser: widget.userEmail,
-                              idReportList: _selectedReason!.id,
-                              idGroup: widget.groupId,
-                            ),
+                        final requests = _selectedReasonIds.map((reasonId) =>
+                          CreateReportRequest(
+                            reportedUser: widget.userEmail,
+                            idReportList: reasonId,
+                            idGroup: widget.groupId,
                           ),
+                        ).toList();
+
+                        context.read<ReportBloc>().add(
+                          SubmitReportsRequested(requests),
                         );
                       },
-                child: state is ReportSubmitting
+                child: isSubmitting
                     ? const SizedBox(
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text('Submit'),
+                    : Text('Submit (${_selectedReasonIds.length})'),
               ),
             ],
           );

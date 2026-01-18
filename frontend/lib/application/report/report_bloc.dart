@@ -8,7 +8,8 @@ class ReportBloc extends Bloc<ReportEvent, ReportState> {
 
   ReportBloc({required this.reportRepository}) : super(ReportInitial()) {
     on<LoadReportReasonsRequested>(_onLoadReportReasonsRequested);
-    on<SubmitReportRequested>(_onSubmitReportRequested);
+    on<LoadMyReportsRequested>(_onLoadMyReportsRequested);
+    on<SubmitReportsRequested>(_onSubmitReportsRequested);
   }
 
   Future<void> _onLoadReportReasonsRequested(
@@ -18,22 +19,61 @@ class ReportBloc extends Bloc<ReportEvent, ReportState> {
     emit(ReportReasonsLoading());
     try {
       final reasons = await reportRepository.getReportReasons();
-      emit(ReportReasonsLoaded(reasons));
+      final myReports = await reportRepository.getMyReports();
+      emit(ReportDataLoaded(reasons: reasons, myReports: myReports));
     } catch (e) {
       emit(ReportReasonsError(e.toString()));
     }
   }
 
-  Future<void> _onSubmitReportRequested(
-    SubmitReportRequested event,
+  Future<void> _onLoadMyReportsRequested(
+    LoadMyReportsRequested event,
     Emitter<ReportState> emit,
   ) async {
-    emit(ReportSubmitting());
     try {
-      await reportRepository.createReport(event.request);
-      emit(ReportSubmitted());
+      final currentState = state;
+      if (currentState is ReportDataLoaded) {
+        final myReports = await reportRepository.getMyReports();
+        emit(ReportDataLoaded(reasons: currentState.reasons, myReports: myReports));
+      }
     } catch (e) {
-      emit(ReportSubmitError(e.toString()));
+      // Silently fail or handle error
+    }
+  }
+
+  Future<void> _onSubmitReportsRequested(
+    SubmitReportsRequested event,
+    Emitter<ReportState> emit,
+  ) async {
+    final currentState = state;
+    if (currentState is! ReportDataLoaded) return;
+
+    emit(ReportSubmitting(
+      reasons: currentState.reasons,
+      myReports: currentState.myReports,
+    ));
+
+    try {
+      // Submit all reports
+      for (final request in event.requests) {
+        await reportRepository.createReport(request);
+      }
+
+      // Reload reports to get updated list
+      final myReports = await reportRepository.getMyReports();
+      emit(ReportSubmitted());
+
+      // Return to loaded state with updated reports
+      emit(ReportDataLoaded(
+        reasons: currentState.reasons,
+        myReports: myReports,
+      ));
+    } catch (e) {
+      emit(ReportSubmitError(
+        message: e.toString(),
+        reasons: currentState.reasons,
+        myReports: currentState.myReports,
+      ));
     }
   }
 }

@@ -6,10 +6,14 @@ class ReportInitial extends ReportState {}
 
 class ReportReasonsLoading extends ReportState {}
 
-class ReportReasonsLoaded extends ReportState {
+class ReportDataLoaded extends ReportState {
   final List<ReportReason> reasons;
+  final List<UserReport> myReports;
 
-  ReportReasonsLoaded(this.reasons);
+  ReportDataLoaded({
+    required this.reasons,
+    required this.myReports,
+  });
 }
 
 class ReportReasonsError extends ReportState {
@@ -18,12 +22,26 @@ class ReportReasonsError extends ReportState {
   ReportReasonsError(this.message);
 }
 
-class ReportSubmitting extends ReportState {}
+class ReportSubmitting extends ReportState {
+  final List<ReportReason> reasons;
+  final List<UserReport> myReports;
+
+  ReportSubmitting({
+    required this.reasons,
+    required this.myReports,
+  });
+}
 
 class ReportSubmitted extends ReportState {}
 
 class ReportSubmitError extends ReportState {
   final String message;
+  final List<ReportReason> reasons;
+  final List<UserReport> myReports;
 
-  ReportSubmitError(this.message);
+  ReportSubmitError({
+    required this.message,
+    required this.reasons,
+    required this.myReports,
+  });
 }

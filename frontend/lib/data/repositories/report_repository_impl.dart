@@ -16,4 +16,9 @@ class ReportRepositoryImpl implements ReportRepository {
   Future<void> createReport(CreateReportRequest request) async {
     return await remoteDataSource.createReport(request);
   }
+
+  @override
+  Future<List<UserReport>> getMyReports() async {
+    return await remoteDataSource.getMyReports();
+  }
 }

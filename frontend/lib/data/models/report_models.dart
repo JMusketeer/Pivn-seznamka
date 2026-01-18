@@ -20,6 +20,32 @@ class ReportReason {
   }
 }
 
+class UserReport {
+  final int id;
+  final String reportedUser;
+  final String reporterUser;
+  final int idReportList;
+  final int idGroup;
+
+  UserReport({
+    required this.id,
+    required this.reportedUser,
+    required this.reporterUser,
+    required this.idReportList,
+    required this.idGroup,
+  });
+
+  factory UserReport.fromJson(Map<String, dynamic> json) {
+    return UserReport(
+      id: parseJsonInt(json['id']),
+      reportedUser: json['reportedUser']?.toString() ?? '',
+      reporterUser: json['reporterUser']?.toString() ?? '',
+      idReportList: parseJsonInt(json['idReportList']),
+      idGroup: parseJsonInt(json['idGroup']),
+    );
+  }
+}
+
 class CreateReportRequest {
   final String reportedUser;
   final int idReportList;

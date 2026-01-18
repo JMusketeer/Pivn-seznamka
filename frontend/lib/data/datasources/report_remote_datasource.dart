@@ -6,6 +6,7 @@ import '../models/report_models.dart';
 abstract class ReportRemoteDataSource {
   Future<List<ReportReason>> getReportReasons();
   Future<void> createReport(CreateReportRequest request);
+  Future<List<UserReport>> getMyReports();
 }
 
 class ReportRemoteDataSourceImpl implements ReportRemoteDataSource {
@@ -48,6 +49,28 @@ class ReportRemoteDataSourceImpl implements ReportRemoteDataSource {
         throw ServerException(errorMessage);
       }
       throw ServerException('Chyba při vytváření reportu');
+    } catch (e) {
+      throw ServerException('Neočekávaná chyba: $e');
+    }
+  }
+
+  @override
+  Future<List<UserReport>> getMyReports() async {
+    try {
+      final response = await dio.get(ApiConstants.reportMyReports);
+
+      if (response.statusCode == 200 && response.data != null) {
+        final data = response.data;
+        if (data is Map<String, dynamic> && data['reports'] is List) {
+          final List<dynamic> reports = data['reports'] as List<dynamic>;
+          return reports.map((json) => UserReport.fromJson(json as Map<String, dynamic>)).toList();
+        }
+        return [];
+      } else {
+        return [];
+      }
+    } on DioException catch (e) {
+      throw ServerException('Chyba při načítání reportů');
     } catch (e) {
       throw ServerException('Neočekávaná chyba: $e');
     }

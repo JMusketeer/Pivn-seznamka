@@ -4,8 +4,10 @@ abstract class ReportEvent {}
 
 class LoadReportReasonsRequested extends ReportEvent {}
 
-class SubmitReportRequested extends ReportEvent {
-  final CreateReportRequest request;
+class LoadMyReportsRequested extends ReportEvent {}
 
-  SubmitReportRequested(this.request);
+class SubmitReportsRequested extends ReportEvent {
+  final List<CreateReportRequest> requests;
+
+  SubmitReportsRequested(this.requests);
 }
