@@ -164,11 +164,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
     final actualNavWidth = screenWidth - 48; // 24 margin on each side
 
     // Calculate icon center positions
-    // With spaceEvenly and 3 items, icons are at 1/4, 1/2, 3/4 of the width
+    // With spaceEvenly and 3 items, icons are at 1/6, 3/6, 5/6 of the width
+    // (equal spacing before, between, and after each item)
     final iconCenters = [
-      actualNavWidth * (1 / 4),
-      actualNavWidth * (2 / 4),
-      actualNavWidth * (3 / 4),
+      actualNavWidth * (1 / 6),
+      actualNavWidth * (3 / 6),
+      actualNavWidth * (5 / 6),
     ];
 
     // Interpolate between icon centers based on animation position
