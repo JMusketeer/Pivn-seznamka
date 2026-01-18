@@ -212,8 +212,8 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
         // Main content (renders on top of wave)
         _buildStepContent(context, state),
 
-        // Skip button (only for steps 0-2)
-        if (_currentStep < 3)
+        // Skip button (only for steps 0 and 1, not on review)
+        if (_currentStep < 2)
           Positioned(
             left: 0,
             right: 0,
