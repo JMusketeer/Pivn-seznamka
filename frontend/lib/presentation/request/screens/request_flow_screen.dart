@@ -198,10 +198,7 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
   Widget _buildScreenWithWave(BuildContext context, RequestState state) {
     return Stack(
       children: [
-        // Main content
-        _buildStepContent(context, state),
-
-        // Persistent animated wave at the bottom - fills up progressively
+        // Wave background - fills up progressively (renders first = behind)
         Positioned.fill(
           child: WaveFill(
             fillLevel: _waveLevel,
@@ -209,6 +206,9 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
             amplitude: 25,
           ),
         ),
+
+        // Main content (renders on top of wave)
+        _buildStepContent(context, state),
 
         // Skip button (only for steps 0-2)
         if (_currentStep < 3)
