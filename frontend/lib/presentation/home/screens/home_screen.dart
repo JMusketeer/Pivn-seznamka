@@ -6,9 +6,13 @@ import '../../../application/request/request_state.dart';
 import '../../../application/group/group_bloc.dart';
 import '../../../application/group/group_event.dart';
 import '../../../application/group/group_state.dart';
+import '../../../application/pub/pub_bloc.dart';
+import '../../../application/pub/pub_event.dart';
+import '../../../application/pub/pub_state.dart';
 import '../../../core/di/injection.dart';
 import '../../../data/models/request_models.dart';
 import '../../../data/models/group_models.dart';
+import '../../../data/models/pub_models.dart';
 import '../../request/screens/request_flow_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -38,6 +42,9 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         BlocProvider(
           create: (context) => Injection.groupBloc..add(LoadCurrentGroupRequested()),
+        ),
+        BlocProvider(
+          create: (context) => Injection.pubBloc..add(LoadPubsRequested()),
         ),
       ],
       child: MultiBlocListener(
@@ -327,49 +334,103 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
 
-            if (group.pubs.isNotEmpty) ...[
-              const SizedBox(height: 24),
-              // Pubs section
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: colorScheme.primaryContainer.withAlpha(230),
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withAlpha(25),
-                      blurRadius: 20,
-                      offset: const Offset(0, 5),
+            const SizedBox(height: 24),
+            // Pub voting section
+            BlocConsumer<PubBloc, PubState>(
+              listener: (context, state) {
+                if (state is PubAdded) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Hospoda byla úspěšně přidána'),
+                      backgroundColor: Colors.green,
                     ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.local_bar,
-                          color: colorScheme.secondary,
-                          size: 24,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Hospody',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: colorScheme.tertiary,
+                  );
+                } else if (state is PubVoted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Hlas byl úspěšně přidán'),
+                      backgroundColor: Colors.green,
+                    ),
+                  );
+                } else if (state is PubError) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(state.message),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
+              },
+              builder: (context, pubState) {
+                return Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: colorScheme.primaryContainer.withAlpha(230),
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withAlpha(25),
+                        blurRadius: 20,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.local_bar,
+                                color: colorScheme.secondary,
+                                size: 24,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Hlasování o hospodě',
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                  color: colorScheme.tertiary,
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
+                          IconButton(
+                            onPressed: () => _showAddPubDialog(context),
+                            icon: Icon(
+                              Icons.add_circle,
+                              color: colorScheme.secondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      if (pubState is PubLoading)
+                        const Center(child: CircularProgressIndicator())
+                      else if (pubState is PubsLoaded) ...[
+                        if (pubState.pubs.isEmpty)
+                          Text(
+                            'Zatím nebyly přidány žádné hospody',
+                            style: TextStyle(
+                              color: colorScheme.tertiary.withAlpha(179),
+                            ),
+                          )
+                        else
+                          ...pubState.pubs.map((pub) => _buildVotablePubCard(
+                                context,
+                                pub,
+                                pubState.myVote,
+                              )),
                       ],
-                    ),
-                    const SizedBox(height: 16),
-                    ...group.pubs.map((pub) => _buildPubCard(context, pub)),
-                  ],
-                ),
-              ),
-            ],
+                    ],
+                  ),
+                );
+              },
+            ),
             const SizedBox(height: 100), // Space for navbar
           ],
         ),
@@ -494,6 +555,136 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVotablePubCard(
+    BuildContext context,
+    PubItem pub,
+    MyVoteResponse? myVote,
+  ) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final hasVoted = myVote?.hasVoted ?? false;
+    final votedForThis = hasVoted && myVote?.vote?.idPub == pub.id;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: votedForThis
+            ? colorScheme.secondary.withAlpha(51)
+            : colorScheme.surface.withAlpha(128),
+        borderRadius: BorderRadius.circular(12),
+        border: votedForThis
+            ? Border.all(color: colorScheme.secondary, width: 2)
+            : null,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  pub.name,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: colorScheme.tertiary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.thumb_up,
+                      size: 14,
+                      color: colorScheme.secondary,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${pub.votes} hlasů',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: colorScheme.tertiary.withAlpha(179),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          if (votedForThis)
+            Icon(
+              Icons.check_circle,
+              color: colorScheme.secondary,
+              size: 28,
+            )
+          else if (!hasVoted)
+            ElevatedButton(
+              onPressed: () {
+                context.read<PubBloc>().add(VotePubRequested(idPub: pub.id));
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: colorScheme.secondary,
+                foregroundColor: colorScheme.onSecondary,
+              ),
+              child: const Text('Hlasovat'),
+            )
+          else
+            OutlinedButton(
+              onPressed: () {
+                context.read<PubBloc>().add(ChangeVoteRequested(idPub: pub.id));
+              },
+              style: OutlinedButton.styleFrom(
+                foregroundColor: colorScheme.secondary,
+                side: BorderSide(color: colorScheme.secondary),
+              ),
+              child: const Text('Změnit'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _showAddPubDialog(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final controller = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Přidat hospodu'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            labelText: 'Název hospody',
+            hintText: 'Zadejte název hospody',
+          ),
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Zrušit'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              if (controller.text.trim().isNotEmpty) {
+                Navigator.of(dialogContext).pop();
+                context.read<PubBloc>().add(
+                      AddPubRequested(name: controller.text.trim()),
+                    );
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: colorScheme.secondary,
+              foregroundColor: colorScheme.onSecondary,
+            ),
+            child: const Text('Přidat'),
+          ),
         ],
       ),
     );

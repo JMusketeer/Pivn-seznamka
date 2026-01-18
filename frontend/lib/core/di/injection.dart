@@ -3,18 +3,22 @@ import '../../data/datasources/auth_remote_datasource.dart';
 import '../../data/datasources/user_remote_datasource.dart';
 import '../../data/datasources/request_remote_datasource.dart';
 import '../../data/datasources/group_remote_datasource.dart';
+import '../../data/datasources/pub_remote_datasource.dart';
 import '../../data/repositories/auth_repository_impl.dart';
 import '../../data/repositories/user_repository_impl.dart';
 import '../../data/repositories/request_repository_impl.dart';
 import '../../data/repositories/group_repository_impl.dart';
+import '../../data/repositories/pub_repository_impl.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../../domain/repositories/user_repository.dart';
 import '../../domain/repositories/request_repository.dart';
 import '../../domain/repositories/group_repository.dart';
+import '../../domain/repositories/pub_repository.dart';
 import '../../application/auth/auth_bloc.dart';
 import '../../application/user/user_bloc.dart';
 import '../../application/request/request_bloc.dart';
 import '../../application/group/group_bloc.dart';
+import '../../application/pub/pub_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class Injection {
@@ -36,6 +40,10 @@ class Injection {
 
   static GroupRemoteDataSource get groupRemoteDataSource {
     return GroupRemoteDataSourceImpl(dio: _apiClient.dio);
+  }
+
+  static PubRemoteDataSource get pubRemoteDataSource {
+    return PubRemoteDataSourceImpl(dio: _apiClient.dio);
   }
 
   // Repositories
@@ -64,6 +72,12 @@ class Injection {
     );
   }
 
+  static PubRepository get pubRepository {
+    return PubRepositoryImpl(
+      remoteDataSource: pubRemoteDataSource,
+    );
+  }
+
   // Blocs
   static AuthBloc get authBloc {
     return AuthBloc(authRepository: authRepository);
@@ -79,6 +93,10 @@ class Injection {
 
   static GroupBloc get groupBloc {
     return GroupBloc(groupRepository: groupRepository);
+  }
+
+  static PubBloc get pubBloc {
+    return PubBloc(pubRepository: pubRepository);
   }
 }
 
