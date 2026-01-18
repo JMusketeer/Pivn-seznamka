@@ -28,6 +28,9 @@ class _RequestFlowScreenState extends State<RequestFlowScreen> {
   List<Location> _locations = [];
   bool _locationsLoaded = false;
 
+  // Wave animation key - changes to trigger new animation
+  int _waveAnimationKey = 0;
+
   @override
   void initState() {
     super.initState();
@@ -46,6 +49,7 @@ class _RequestFlowScreenState extends State<RequestFlowScreen> {
   void _onBeerAmountSelected(int amount) {
     setState(() {
       _selectedBeerAmount = amount;
+      _waveAnimationKey++;
     });
     Future.delayed(const Duration(milliseconds: 300), () {
       setState(() {
@@ -58,6 +62,7 @@ class _RequestFlowScreenState extends State<RequestFlowScreen> {
     setState(() {
       _selectedLocationId = locationId;
       _selectedLocationName = locationName;
+      _waveAnimationKey++;
     });
     Future.delayed(const Duration(milliseconds: 300), () {
       setState(() {
@@ -69,6 +74,7 @@ class _RequestFlowScreenState extends State<RequestFlowScreen> {
   void _onPeopleCountSelected(int count) {
     setState(() {
       _selectedPeopleCount = count;
+      _waveAnimationKey++;
     });
     Future.delayed(const Duration(milliseconds: 300), () {
       setState(() {
@@ -307,10 +313,14 @@ class _RequestFlowScreenState extends State<RequestFlowScreen> {
           left: 0,
           right: 0,
           bottom: 0,
-          child: StaticWave(
+          child: AnimatedWave(
+            key: ValueKey('wave_step0_$_waveAnimationKey'),
             height: screenHeight * 0.35,
             amplitude: 30,
-            verticalOffset: 0.3,
+            animate: true,
+            startOffset: 0.0,
+            endOffset: 0.4,
+            duration: const Duration(milliseconds: 600),
           ),
         ),
 
@@ -492,10 +502,14 @@ class _RequestFlowScreenState extends State<RequestFlowScreen> {
           left: 0,
           right: 0,
           bottom: 0,
-          child: StaticWave(
+          child: AnimatedWave(
+            key: ValueKey('wave_step1_$_waveAnimationKey'),
             height: screenHeight * 0.35,
             amplitude: 30,
-            verticalOffset: 0.3,
+            animate: true,
+            startOffset: 0.0,
+            endOffset: 0.4,
+            duration: const Duration(milliseconds: 600),
           ),
         ),
         Positioned(
@@ -661,10 +675,14 @@ class _RequestFlowScreenState extends State<RequestFlowScreen> {
           left: 0,
           right: 0,
           bottom: 0,
-          child: StaticWave(
+          child: AnimatedWave(
+            key: ValueKey('wave_step2_$_waveAnimationKey'),
             height: screenHeight * 0.35,
             amplitude: 30,
-            verticalOffset: 0.3,
+            animate: true,
+            startOffset: 0.0,
+            endOffset: 0.4,
+            duration: const Duration(milliseconds: 600),
           ),
         ),
         Positioned(
