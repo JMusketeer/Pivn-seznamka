@@ -28,12 +28,10 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
   List<Location> _locations = [];
   bool _locationsLoaded = false;
 
-  // Wave fill level - increases with each step (0.0 to 1.0)
-  double _waveLevel = 0.0;
-  bool _animateWave = false;
-
-  // Wave levels for each step (glass filling up effect)
-  static const List<double> _stepWaveLevels = [0.25, 0.45, 0.65, 0.90];
+  // Wave fill level - based on current step (0.0 to 1.0)
+  // Step 0: 30%, Step 1: 50%, Step 2: 70%, Step 3: 85%
+  double get _waveLevel => _stepWaveLevels[_currentStep.clamp(0, 3)];
+  static const List<double> _stepWaveLevels = [0.30, 0.50, 0.70, 0.85];
 
   @override
   void initState() {
@@ -47,19 +45,6 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
       _sameGender = request.sameGender ?? false;
       _isCzechLanguage = request.idPreferredLanguage == 1;
     }
-    // Initial wave animation on screen load
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _animateToStep(0);
-    });
-  }
-
-  void _animateToStep(int step) {
-    final targetLevel =
-        _stepWaveLevels[step.clamp(0, _stepWaveLevels.length - 1)];
-    setState(() {
-      _animateWave = true;
-      _waveLevel = targetLevel;
-    });
   }
 
   void _onBeerAmountSelected(int amount) {
@@ -67,7 +52,6 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
       _selectedBeerAmount = amount;
     });
     Future.delayed(const Duration(milliseconds: 200), () {
-      _animateToStep(1);
       setState(() => _currentStep = 1);
     });
   }
@@ -78,7 +62,6 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
       _selectedLocationName = locationName;
     });
     Future.delayed(const Duration(milliseconds: 200), () {
-      _animateToStep(2);
       setState(() => _currentStep = 2);
     });
   }
@@ -88,7 +71,6 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
       _selectedPeopleCount = count;
     });
     Future.delayed(const Duration(milliseconds: 200), () {
-      _animateToStep(3);
       setState(() => _currentStep = 3);
     });
   }
@@ -97,7 +79,6 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
     switch (_currentStep) {
       case 0:
         _selectedBeerAmount ??= 2;
-        _animateToStep(1);
         setState(() => _currentStep = 1);
         break;
       case 1:
@@ -105,12 +86,10 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
           _selectedLocationId ??= _locations[0].id;
           _selectedLocationName ??= _locations[0].name;
         }
-        _animateToStep(2);
         setState(() => _currentStep = 2);
         break;
       case 2:
         _selectedPeopleCount ??= 1;
-        _animateToStep(3);
         setState(() => _currentStep = 3);
         break;
     }
@@ -118,9 +97,7 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
 
   void _goBack() {
     if (_currentStep > 0) {
-      final newStep = _currentStep - 1;
-      _animateToStep(newStep);
-      setState(() => _currentStep = newStep);
+      setState(() => _currentStep = _currentStep - 1);
     } else {
       Navigator.of(context).pop();
     }
@@ -219,31 +196,17 @@ class _RequestFlowScreenState extends State<RequestFlowScreen>
   }
 
   Widget _buildScreenWithWave(BuildContext context, RequestState state) {
-    final screenHeight = MediaQuery.of(context).size.height;
-
     return Stack(
       children: [
         // Main content
         _buildStepContent(context, state),
 
-        // Persistent animated wave at the bottom
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: AnimatedContainer(
+        // Persistent animated wave at the bottom - fills up progressively
+        Positioned.fill(
+          child: WaveFill(
+            fillLevel: _waveLevel,
             duration: const Duration(milliseconds: 600),
-            curve: Curves.easeInOut,
-            height: screenHeight * _waveLevel,
-            child: AnimatedWave(
-              key: ValueKey('persistent_wave_$_currentStep'),
-              height: screenHeight * _waveLevel,
-              amplitude: 25,
-              animate: _animateWave,
-              startOffset: 0.0,
-              endOffset: 0.3,
-              duration: const Duration(milliseconds: 600),
-            ),
+            amplitude: 25,
           ),
         ),
 
