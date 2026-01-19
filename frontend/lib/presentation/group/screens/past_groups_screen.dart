@@ -175,7 +175,7 @@ class _GroupHistoryCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: colorScheme.secondaryContainer,
+        color: colorScheme.primaryContainer,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -256,7 +256,7 @@ class _GroupHistoryCard extends StatelessWidget {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            '${_formatDate(group.createdAt)} at ${_formatTime(group.createdAt)}',
+                            '${_formatDate(group.createdAt)}',
                             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               color: colorScheme.onSecondaryContainer.withOpacity(0.5),
                             ),

@@ -203,7 +203,7 @@ class _MemberCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: colorScheme.secondaryContainer,
+        color: colorScheme.primaryContainer,
         borderRadius: BorderRadius.circular(12),
       ),
       child: ListTile(
