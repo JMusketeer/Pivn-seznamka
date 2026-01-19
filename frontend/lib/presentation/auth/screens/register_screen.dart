@@ -6,7 +6,6 @@ import '../../../../application/auth/auth_state.dart';
 import '../../../../data/models/auth_models.dart';
 import '../widgets/email_text_field.dart';
 import 'verify_code_screen.dart';
-import '../../../../core/utils/validators.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});

@@ -1,5 +1,6 @@
 /// Helper functions for safely parsing JSON values
 /// Handles cases where numeric values may come as either int or String
+library;
 
 /// Safely parse an int from JSON (handles both int and String)
 int parseJsonInt(dynamic value) {

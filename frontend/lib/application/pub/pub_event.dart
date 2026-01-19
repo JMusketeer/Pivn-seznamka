@@ -1,4 +1,3 @@
-import '../../data/models/pub_models.dart';
 
 abstract class PubEvent {}
 

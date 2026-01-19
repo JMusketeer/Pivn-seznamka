@@ -14,77 +14,40 @@ class PastGroupsScreen extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     print('🎨 PastGroupsScreen building...');
 
-    return Scaffold(
-      backgroundColor: colorScheme.surface,
-      appBar: AppBar(
-        title: const Text('Past Groups'),
-        centerTitle: true,
-        backgroundColor: colorScheme.surface,
-        elevation: 0,
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            colorScheme.primary,           // Start color
+            colorScheme.secondary,  // End color (change this to fit your design)
+          ],
+        ),
       ),
-      body: BlocBuilder<GroupHistoryBloc, GroupHistoryState>(
-        builder: (context, state) {
-          print('🔄 BlocBuilder state: ${state.runtimeType}');
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          title: const Text('Past Groups'),
+          centerTitle: true,
+          backgroundColor: Colors.transparent,
+          elevation: 0,
 
-          if (state is GroupHistoryLoading) {
-            print('⏳ Showing loading indicator');
-            return Center(
-              child: CircularProgressIndicator(
-                color: colorScheme.primary,
-              ),
-            );
-          }
+        ),
+        body: BlocBuilder<GroupHistoryBloc, GroupHistoryState>(
+          builder: (context, state) {
+            print('🔄 BlocBuilder state: ${state.runtimeType}');
 
-          if (state is GroupHistoryError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24.0),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.error_outline_rounded,
-                      size: 80,
-                      color: colorScheme.error.withOpacity(0.5),
-                    ),
-                    const SizedBox(height: 24),
-                    Text(
-                      'Error Loading Groups',
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      state.message,
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: colorScheme.onSurface.withOpacity(0.6),
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 24),
-                    ElevatedButton.icon(
-                      onPressed: () {
-                        context.read<GroupHistoryBloc>().add(LoadGroupHistoryRequested());
-                      },
-                      icon: const Icon(Icons.refresh_rounded),
-                      label: const Text('Retry'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: colorScheme.primaryContainer,
-                        foregroundColor: colorScheme.onPrimaryContainer,
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                      ),
-                    ),
-                  ],
+            if (state is GroupHistoryLoading) {
+              print('⏳ Showing loading indicator');
+              return Center(
+                child: CircularProgressIndicator(
+                  color: colorScheme.primary,
                 ),
-              ),
-            );
-          }
+              );
+            }
 
-          if (state is GroupHistoryLoaded) {
-            print('✅ GroupHistoryLoaded: ${state.groups.length} groups');
-            if (state.groups.isEmpty) {
-              print('📭 No groups to display');
+            if (state is GroupHistoryError) {
               return Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24.0),
@@ -92,24 +55,37 @@ class PastGroupsScreen extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(
-                        Icons.history_rounded,
+                        Icons.error_outline_rounded,
                         size: 80,
-                        color: colorScheme.primary.withOpacity(0.3),
+                        color: colorScheme.error.withOpacity(0.5),
                       ),
                       const SizedBox(height: 24),
                       Text(
-                        'No Past Groups',
+                        'Error Loading Groups',
                         style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'Your group history will appear here',
+                        state.message,
                         style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                           color: colorScheme.onSurface.withOpacity(0.6),
                         ),
                         textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 24),
+                      ElevatedButton.icon(
+                        onPressed: () {
+                          context.read<GroupHistoryBloc>().add(LoadGroupHistoryRequested());
+                        },
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: const Text('Retry'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: colorScheme.primaryContainer,
+                          foregroundColor: colorScheme.onPrimaryContainer,
+                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                        ),
                       ),
                     ],
                   ),
@@ -117,25 +93,62 @@ class PastGroupsScreen extends StatelessWidget {
               );
             }
 
-            return RefreshIndicator(
-              onRefresh: () async {
-                context.read<GroupHistoryBloc>().add(LoadGroupHistoryRequested());
-                await Future.delayed(const Duration(milliseconds: 500));
-              },
-              color: colorScheme.primary,
-              child: ListView.builder(
-                padding: const EdgeInsets.all(16),
-                itemCount: state.groups.length,
-                itemBuilder: (context, index) {
-                  final group = state.groups[index];
-                  return _GroupHistoryCard(group: group);
-                },
-              ),
-            );
-          }
+            if (state is GroupHistoryLoaded) {
+              print('✅ GroupHistoryLoaded: ${state.groups.length} groups');
+              if (state.groups.isEmpty) {
+                print('📭 No groups to display');
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24.0),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.history_rounded,
+                          size: 80,
+                          color: colorScheme.primary.withOpacity(0.3),
+                        ),
+                        const SizedBox(height: 24),
+                        Text(
+                          'No Past Groups',
+                          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Your group history will appear here',
+                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                            color: colorScheme.onSurface.withOpacity(0.6),
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }
 
-          return const SizedBox.shrink();
-        },
+              return RefreshIndicator(
+                onRefresh: () async {
+                  context.read<GroupHistoryBloc>().add(LoadGroupHistoryRequested());
+                  await Future.delayed(const Duration(milliseconds: 500));
+                },
+                color: colorScheme.primary,
+                child: ListView.builder(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: state.groups.length,
+                  itemBuilder: (context, index) {
+                    final group = state.groups[index];
+                    return _GroupHistoryCard(group: group);
+                  },
+                ),
+              );
+            }
+
+            return const SizedBox.shrink();
+          },
+        ),
       ),
     );
   }
