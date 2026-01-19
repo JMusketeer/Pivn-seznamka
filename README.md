@@ -12,9 +12,13 @@ Aplikace umožňuje uživateli zprostředkovat setkání se studenty VŠE ve vyb
 
 ## Autoři
 Zuzana Tomková - HR + Backend
+
 Filip Kudla - Databáze + Backend
+
 Jaroslav Müller - Frontend
+
 Jan Vrzal - Frontend + Design
+
 Dominik Procházka - Backend
 
 ## Status projektu
