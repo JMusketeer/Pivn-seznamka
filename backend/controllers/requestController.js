@@ -595,7 +595,7 @@ export const getArrivalTime = async (req, res) => {
         date: today,
       },
       select: {
-        emailUser: true,   // Je dobré vrátit i email, abyste věděli, čí je který čas
+        emailUser: true,   // Vracíme i email uživatele
         arrivalTime: true,
       },
     });

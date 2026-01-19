@@ -992,11 +992,22 @@ describe('requestController - getArrivalTime()', () => {
   let validToken;
 
   beforeAll(() => {
+    // 1. Vygenerujeme token
     validToken = jwt.sign(
       { email: 'test@vse.cz' },
       process.env.JWT_SECRET || 'test-secret',
       { expiresIn: '1h' }
     );
+
+
+    // Pokud findMany není nadefinované (undefined), vytvoříme z něj mock funkci.
+    if (!prisma.request.findMany) {
+      prisma.request.findMany = jest.fn();
+    }
+    // Zajistíme, že i findFirst je mock
+    if (!prisma.request.findFirst) {
+      prisma.request.findFirst = jest.fn();
+    }
   });
 
   beforeEach(() => {
@@ -1009,15 +1020,23 @@ describe('requestController - getArrivalTime()', () => {
   });
 
   describe('Úspěšné scénáře', () => {
-    it('měl by vrátit čas příchodu uživatele', async () => {
+    it('měl by vrátit seznam časů skupiny včetně času uživatele', async () => {
       // Arrange
-      const mockRequest = {
+      prisma.request.findFirst.mockResolvedValue({
         id: 1,
-        idGroup: 1,
-        arrivalTime: new Date('2024-01-15T12:30:00.000Z'), // 12:30 UTC = 13:30 Praha v zimě
-      };
+        idGroup: 10,
+      });
 
-      prisma.request.findFirst.mockResolvedValue(mockRequest);
+      prisma.request.findMany.mockResolvedValue([
+        {
+          emailUser: 'test@vse.cz',
+          arrivalTime: new Date('2024-01-15T12:30:00.000Z'),
+        },
+        {
+          emailUser: 'kolega@vse.cz',
+          arrivalTime: new Date('2024-01-15T07:00:00.000Z'),
+        }
+      ]);
 
       // Act
       const response = await request(app)
@@ -1026,18 +1045,27 @@ describe('requestController - getArrivalTime()', () => {
 
       // Assert
       expect(response.status).toBe(200);
-      expect(response.body.arrivalTime).toBe('13:30');
+      expect(response.body).toHaveProperty('groupArrivals');
+      expect(response.body.groupArrivals).toHaveLength(2);
+
+      const myRecord = response.body.groupArrivals.find(r => r.email === 'test@vse.cz');
+      expect(myRecord.arrivalTime).toBe('13:30');
+      expect(myRecord.isMe).toBe(true);
     });
 
-    it('měl by vrátit null když arrivalTime není nastaven', async () => {
+    it('měl by vrátit null u času, pokud arrivalTime není nastaven', async () => {
       // Arrange
-      const mockRequest = {
+      prisma.request.findFirst.mockResolvedValue({
         id: 1,
-        idGroup: 1,
-        arrivalTime: null,
-      };
+        idGroup: 10,
+      });
 
-      prisma.request.findFirst.mockResolvedValue(mockRequest);
+      prisma.request.findMany.mockResolvedValue([
+        {
+          emailUser: 'test@vse.cz',
+          arrivalTime: null,
+        }
+      ]);
 
       // Act
       const response = await request(app)
@@ -1046,12 +1074,12 @@ describe('requestController - getArrivalTime()', () => {
 
       // Assert
       expect(response.status).toBe(200);
-      expect(response.body.arrivalTime).toBeNull();
+      expect(response.body.groupArrivals[0].arrivalTime).toBeNull();
     });
   });
 
   describe('Chybové scénáře', () => {
-    it('měl by vrátit 404 když request neexistuje', async () => {
+    it('měl by vrátit 404 když request pro uživatele neexistuje', async () => {
       // Arrange
       prisma.request.findFirst.mockResolvedValue(null);
 
@@ -1063,17 +1091,15 @@ describe('requestController - getArrivalTime()', () => {
       // Assert
       expect(response.status).toBe(404);
       expect(response.body.error).toBe('Pro dnešní den nemáte žádný request.');
+      expect(prisma.request.findMany).not.toHaveBeenCalled();
     });
 
     it('měl by vrátit 400 když uživatel není v groupě', async () => {
       // Arrange
-      const mockRequest = {
+      prisma.request.findFirst.mockResolvedValue({
         id: 1,
-        idGroup: null,
-        arrivalTime: null,
-      };
-
-      prisma.request.findFirst.mockResolvedValue(mockRequest);
+        idGroup: null, 
+      });
 
       // Act
       const response = await request(app)
@@ -1083,13 +1109,15 @@ describe('requestController - getArrivalTime()', () => {
       // Assert
       expect(response.status).toBe(400);
       expect(response.body.error).toBe('Nejste ještě přiřazeni do skupiny.');
+      expect(prisma.request.findMany).not.toHaveBeenCalled();
     });
   });
 
   describe('Chyby serveru', () => {
-    it('měl by vrátit 500 při chybě databáze', async () => {
+    it('měl by vrátit 500 při chybě databáze (při druhém volání)', async () => {
       // Arrange
-      prisma.request.findFirst.mockRejectedValue(new Error('Database error'));
+      prisma.request.findFirst.mockResolvedValue({ id: 1, idGroup: 10 });
+      prisma.request.findMany.mockRejectedValue(new Error('Database fetch error'));
 
       // Act
       const response = await request(app)
