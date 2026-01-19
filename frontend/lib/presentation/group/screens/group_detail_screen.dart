@@ -16,17 +16,29 @@ class GroupDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return BlocProvider(
-      create: (context) => Injection.reportBloc..add(LoadReportReasonsRequested()),
-      child: Scaffold(
-        backgroundColor: colorScheme.surface,
-        appBar: AppBar(
-          title: Text(groupItem.name),
-          centerTitle: true,
-          backgroundColor: colorScheme.surface,
-          elevation: 0,
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            colorScheme.primary,           // Start color
+            colorScheme.secondary,  // End color (change this to fit your design)
+          ],
         ),
-        body: _GroupDetailBody(groupItem: groupItem),
+      ),
+      child: BlocProvider(
+        create: (context) => Injection.reportBloc..add(LoadReportReasonsRequested()),
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(
+            title: Text(groupItem.name),
+            centerTitle: true,
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+          ),
+          body: _GroupDetailBody(groupItem: groupItem),
+        ),
       ),
     );
   }
